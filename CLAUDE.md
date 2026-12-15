@@ -35,6 +35,7 @@ Everything runs in the browser: there is no backend, no analytics and no trackin
 - `src/worker/`: Web Worker entry and the client-side hook that talks to it
 - `src/components/`: React UI
 - `src/lib/`: filtering, export and other helpers
+- `docs/`: build plan, decisions log and how to verify each phase
 
 ## Git flow
 
