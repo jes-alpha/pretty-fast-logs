@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+/* Themes are switched with a class on <html>, not the OS setting alone. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-mono:
+    ui-monospace, 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}

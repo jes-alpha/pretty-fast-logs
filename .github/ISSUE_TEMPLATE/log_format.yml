@@ -1,0 +1,37 @@
+name: Log format request or parsing problem
+description: A log format that isn't supported, or one that's parsed wrongly.
+labels: [parser]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please don't paste real logs that contain secrets, tokens or personal data.** A few made-up lines in the same shape are perfect.
+  - type: input
+    id: format-name
+    attributes:
+      label: Format or tool
+      description: The logger, server or tool that writes these logs.
+      placeholder: e.g. Caddy JSON logs, Python logging, Kubernetes events
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example lines (redacted or made up)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should the timestamp, level and message be?
+  - type: input
+    id: detected-format
+    attributes:
+      label: Format the app detected
+      description: Filled in automatically when you use the link in the app.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Filled in automatically when you use the link in the app.
