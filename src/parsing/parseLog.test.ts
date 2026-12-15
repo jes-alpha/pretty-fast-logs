@@ -55,3 +55,26 @@ describe('parseLog', () => {
     expect(entries[0]?.message).toBe('at nowhere');
   });
 });
+
+describe('parseLog with a Spring Boot log', () => {
+  // Regression: this log was reported as "The parser stopped unexpectedly".
+  it('parses every entry and keeps the stack trace with its error', async () => {
+    const { default: text } = await import('../test/fixtures/spring-boot.log?raw');
+    const { format, entries } = parseLog(text);
+
+    expect(format).toBe('plain');
+    expect(entries).toHaveLength(8);
+    expect(entries.map((e) => e.level)).toEqual([
+      'info',
+      'debug',
+      'info',
+      'info',
+      'warn',
+      'error',
+      'trace',
+      'info',
+    ]);
+    expect(entries[5]?.continuation).toHaveLength(12);
+    expect(entries[5]?.continuation[0]).toMatch(/^java\.lang\.IllegalStateException/);
+  });
+});
