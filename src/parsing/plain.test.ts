@@ -59,11 +59,16 @@ describe('isContinuationLine', () => {
     'Caused by: java.lang.NullPointerException',
     '... 12 more',
     '  File "app.py", line 3, in <module>',
+    'java.lang.IllegalStateException: Cart is empty',
+    'Traceback (most recent call last):',
   ])('recognises %j', (line) => {
     expect(isContinuationLine(line)).toBe(true);
   });
 
-  it.each(['2026-03-01 10:15:00 INFO ok', 'ERROR bad', 'hello', ''])('rejects %j', (line) => {
-    expect(isContinuationLine(line)).toBe(false);
-  });
+  it.each(['2026-03-01 10:15:00 INFO ok', 'ERROR bad', 'hello', '', 'Error: not a stack frame'])(
+    'rejects %j',
+    (line) => {
+      expect(isContinuationLine(line)).toBe(false);
+    },
+  );
 });
