@@ -86,6 +86,37 @@ PR template, version 1.0.0 shown in the footer, README, CONTRIBUTING and CHANGEL
   The forms only work once the repository is on GitHub.
 - `git tag` shows `v1.0.0`, on `main`.
 
+## 1.0.1: Worker fallback
+
+**Built:** if the background parser can't load or crashes, parsing finishes on the main thread
+instead of showing "The parser stopped unexpectedly".
+
+**Check:** the e2e test `parsing still works when the background worker cannot load` blocks the
+worker and pastes your Spring Boot log. By hand: open the app with `npm run dev`, stop the dev
+server, then paste a log. It still parses.
+
+## 1.1: Richer entries (branch `feature/richer-entries`)
+
+Closes the gaps found against the earlier AI Studio prototype. Acceptance criteria, each covered
+by `npm run test:e2e` where it can be automated:
+
+- [ ] Raw log on the left, parsed output on the right, updating as you type with no button.
+      **Hide ←** gives the output the full width.
+- [ ] Paste `src/test/fixtures/spring-boot.log`: the badge says **Java / Spring**, 8 entries.
+      Each card shows thread, PID and logger chips.
+- [ ] The two JSON payloads are pretty-printed blocks with **Pretty / Raw** and **Copy JSON**.
+      The toolbar's **{ } Pretty JSON** switch turns them back into plain text.
+- [ ] The ERROR card shows **Stack trace (12 lines)**, already open.
+- [ ] Sample **HTTP request**: method badge, URL with **Copy URL**, redirect path, and a header
+      table with a working **Filter headers** box.
+- [ ] Search for `userId`: matches inside JSON blocks are highlighted.
+- [ ] The theme picker offers Midnight, Zinc, Dracula, Nord, Monokai and Light, and the choice
+      survives a reload.
+- [ ] A 9 MB file opens in under a second and starts in the **Compact** view. The left panel shows
+      the file name instead of the text.
+
+Screenshots: `docs/screenshots/` (refresh with `npm run screenshots`).
+
 ## Privacy sweep
 
 Run before pushing anything:
@@ -106,4 +137,3 @@ The last two commands should print nothing. Test files are excluded because they
 - Syslog RFC 3164 timestamps have no year, so they are shown as is.
 - In a Python traceback, the final `ValueError: …` line (no dots, no indentation) starts a new
   entry instead of joining the trace.
-- No screenshot in the README yet.

@@ -67,3 +67,18 @@ Jes; "Claude" means Claude made it while building and Jes can overrule it at rev
 | 38  | Build all phases without stopping, verify afterwards                        | Jes | Jes reviews at the end rather than phase by phase.                |
 | 39  | Commit the working Markdown (plan, decisions, verification) in `docs/`      | Jes | To compare how different AI assistants approach the same project. |
 | 40  | Commits use the GitHub noreply address                                      | Jes | Keeps a personal email out of public history.                     |
+
+## After 1.0 (comparison with the AI Studio prototype)
+
+| #   | Decision                                                                                         | By     | Why                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------- |
+| 41  | Close the six gaps found against the AI Studio prototype, without reusing its code               | Jes    | Jes preferred parts of the prototype's experience.                                          |
+| 42  | Worker failures fall back to main-thread parsing                                                 | Claude | A dead worker (e.g. a page outliving its dev server) must never break parsing.              |
+| 43  | Side-by-side layout with debounced live parsing (250 ms)                                         | Claude | Matches the prototype's feel; the worker keeps typing smooth.                               |
+| 44  | Files over 1 MB are parsed but not put in the textarea                                           | Claude | Editing megabytes in a textarea is slow and pointless.                                      |
+| 45  | Java source fields (pid, thread, app, logger) extracted in the plain parser                      | Claude | Spring Boot, Logback and Log4j are "plain text" with extra structure; no new format needed. |
+| 46  | Embedded JSON is only formatted when `JSON.parse` accepts it                                     | Claude | `[ROLE_USER]` or `[traceId=…]` must never be mangled.                                       |
+| 47  | Cards by default, compact list above 5,000 entries                                               | Claude | Cards read best; the compact list keeps huge logs scannable.                                |
+| 48  | Themes re-point Tailwind's slate and sky palettes with CSS variables                             | Claude | Six themes with no component changes.                                                       |
+| 49  | Playwright e2e tests against the production build, in CI                                         | Jes    | Unit tests alone missed a real crash.                                                       |
+| 50  | Working process in CLAUDE.md: design first, acceptance criteria, small loops, independent review | Jes    | Better results from autonomous work.                                                        |

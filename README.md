@@ -6,29 +6,35 @@ stack traces folded under the line that caused them, and search that keeps up wi
 Everything runs in your browser. Logs are never uploaded, and there is no backend, no tracking
 and no analytics.
 
+![A Spring Boot log in Pretty Fast Logs: raw text on the left, cards with thread, PID and logger chips and pretty-printed JSON on the right](docs/screenshots/spring-boot-midnight.png)
+
 ## Features
 
+- **Live, side by side.** Paste on the left; parsed entries appear on the right as you type.
 - **Automatic format detection** for the formats below, with a plain-text fallback for any line
   that doesn't fit.
-- **Stack traces stay together.** Java, Node and Python traces are attached to the entry above
-  them and can be expanded.
+- **Java-friendly.** Spring Boot, Logback and Log4j lines get thread, PID and logger chips, and
+  stack traces stay with the line that caused them.
+- **JSON inside messages** (`payload: {...}`) is pretty-printed, with a raw view and copy button.
+- **HTTP requests** in a log line get a method badge, the URL and a filterable header table.
 - **Fast on big files.** Parsing runs in a Web Worker and the list is virtualized, so a 10 MB file
-  opens in well under a second and scrolling stays smooth.
+  opens in well under a second. Big logs start in a compact one-line view.
 - **Search** across whole entries, with match-case and regular-expression options and highlighted
   matches. Press <kbd>/</kbd> to jump to the search box.
 - **Level filters** with counts for every level that appears.
 - **Export** what you're looking at as JSON, CSV or plain text.
-- **Dark and light themes**, dark by default.
+- **Six themes:** Midnight, Zinc, Dracula, Nord, Monokai and Light.
 
 ## Supported formats
 
-| Format      | Example                                                              |
-| ----------- | -------------------------------------------------------------------- |
-| JSON lines  | `{"time":"…","level":"info","msg":"Server listening","port":8080}`   |
-| logfmt      | `time=… level=warn msg="disk almost full" used=91%`                  |
-| Access logs | Nginx/Apache common and combined formats                             |
-| Syslog      | RFC 5424, RFC 3164 and classic `/var/log/syslog` lines               |
-| Plain text  | `2026-03-01 10:15:00,120 INFO com.example.App - Started` and similar |
+| Format      | Example                                                            |
+| ----------- | ------------------------------------------------------------------ |
+| JSON lines  | `{"time":"…","level":"info","msg":"Server listening","port":8080}` |
+| logfmt      | `time=… level=warn msg="disk almost full" used=91%`                |
+| Access logs | Nginx/Apache common and combined formats                           |
+| Syslog      | RFC 5424, RFC 3164 and classic `/var/log/syslog` lines             |
+| Java        | Spring Boot, Logback and Log4j layouts, with stack traces          |
+| Plain text  | Anything with a timestamp and/or a level                           |
 
 JSON lines covers most structured loggers (pino, bunyan, winston, zap, Serilog and others),
 including numeric pino levels and epoch timestamps. Missing a format? Use **Request a log format**
