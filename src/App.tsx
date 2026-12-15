@@ -1,21 +1,19 @@
 import { Header } from './components/Header.tsx';
 import { InputPanel } from './components/InputPanel.tsx';
-import { LogView } from './components/LogView.tsx';
-import { ResultSummary } from './components/ResultSummary.tsx';
+import { LogExplorer } from './components/LogExplorer.tsx';
+import { useTheme } from './lib/useTheme.ts';
 import { useLogParser } from './worker/useLogParser.ts';
 
 export function App() {
   const { state, parse, reset } = useLogParser();
+  const { theme, toggleTheme } = useTheme();
 
   return (
     <div className="flex h-screen flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Header />
+      <Header theme={theme} onToggleTheme={toggleTheme} />
       <main className="flex min-h-0 flex-1 flex-col">
         {state.status === 'done' ? (
-          <>
-            <ResultSummary result={state.result} onReset={reset} />
-            <LogView entries={state.result.entries} />
-          </>
+          <LogExplorer result={state.result} onReset={reset} />
         ) : (
           <InputPanel
             onSubmit={parse}

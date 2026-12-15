@@ -5,7 +5,7 @@ export function EntryDetails({ entry }: { entry: LogEntry }) {
   const fields = Object.entries(entry.fields);
 
   return (
-    <div className="space-y-3 border-t border-slate-200 bg-slate-50 px-3 py-3 pl-18 dark:border-slate-800 dark:bg-slate-900/60">
+    <div className="space-y-3 border-t border-slate-200 bg-slate-50 px-3 py-3 pl-14 dark:border-slate-800 dark:bg-slate-900/60">
       {fields.length > 0 && (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-0.5">
           {fields.map(([key, value]) => (
