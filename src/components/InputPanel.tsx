@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type DragEvent, type Ref } from 'react';
 import { MAX_INPUT_BYTES } from '../config.ts';
 import { formatBytes, readLogFile } from '../lib/input.ts';
 import { SAMPLE_LOGS } from '../samples.ts';
@@ -17,15 +17,24 @@ interface InputPanelProps {
   onChange: (source: LogSource) => void;
   error: string | null;
   onHide: () => void;
+  hideButtonRef?: Ref<HTMLButtonElement>;
 }
 
 const toolButton =
   'rounded-md border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800';
 
 /** The raw log: type or paste into it, open or drop a file, or load a sample. */
-export function InputPanel({ source, onChange, error: parseError, onHide }: InputPanelProps) {
+export function InputPanel({
+  source,
+  onChange,
+  error: parseError,
+  onHide,
+  hideButtonRef,
+}: InputPanelProps) {
   const [inputError, setInputError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  // dragenter/dragleave also fire for every child element, so count them instead of toggling.
+  const [dragDepth, setDragDepth] = useState(0);
+  const dragging = dragDepth > 0;
   const fileInput = useRef<HTMLInputElement>(null);
 
   const error = inputError ?? parseError;
@@ -60,20 +69,23 @@ export function InputPanel({ source, onChange, error: parseError, onHide }: Inpu
 
   function handleDrop(event: DragEvent) {
     event.preventDefault();
-    setDragging(false);
+    setDragDepth(0);
     void loadFile(event.dataTransfer.files[0]);
   }
 
   return (
     <section
+      id="raw-log"
       aria-label="Raw log"
       className="flex min-h-0 flex-1 flex-col"
+      onDragEnter={() => {
+        setDragDepth((depth) => depth + 1);
+      }}
       onDragOver={(event) => {
         event.preventDefault();
-        setDragging(true);
       }}
       onDragLeave={() => {
-        setDragging(false);
+        setDragDepth((depth) => Math.max(0, depth - 1));
       }}
       onDrop={handleDrop}
     >
@@ -84,7 +96,11 @@ export function InputPanel({ source, onChange, error: parseError, onHide }: Inpu
             {stats.lines.toLocaleString()} lines, {stats.chars.toLocaleString()} chars
           </span>
           <button
+            ref={hideButtonRef}
             type="button"
+            aria-label="Hide raw log"
+            aria-expanded={true}
+            aria-controls="raw-log"
             onClick={onHide}
             className="ml-auto text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
           >

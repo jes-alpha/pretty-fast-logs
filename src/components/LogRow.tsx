@@ -8,7 +8,7 @@ import { LEVEL_ROW_CLASSES } from './levelStyles.ts';
 interface LogRowProps {
   entry: LogEntry;
   expanded: boolean;
-  onToggle: (id: number) => void;
+  onToggle: (entry: LogEntry) => void;
   /** Width of the timestamp column in characters, or 0 to hide it. */
   timestampWidth: number;
   /** Width of the line number column in characters. */
@@ -35,12 +35,12 @@ export function LogRow({
         type="button"
         aria-expanded={expanded}
         onClick={() => {
-          onToggle(entry.id);
+          onToggle(entry);
         }}
         className="flex w-full items-start gap-3 px-3 py-0.5 text-left leading-6 hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none dark:hover:bg-slate-900 dark:focus-visible:bg-slate-900"
       >
         <span
-          className="shrink-0 text-right text-slate-400 tabular-nums select-none dark:text-slate-600"
+          className="shrink-0 text-right text-slate-500 tabular-nums select-none"
           style={{ width: `${Math.max(lineNumberWidth, 3)}ch` }}
         >
           {entry.line}

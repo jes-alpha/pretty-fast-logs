@@ -1,3 +1,5 @@
+const MAX_SCAN_LENGTH = 100_000;
+
 export type MessagePart =
   { kind: 'text'; text: string } | { kind: 'json'; value: object; raw: string };
 
@@ -7,6 +9,9 @@ export type MessagePart =
  * `[ROLE_USER]` or `[traceId=abc]` are left alone.
  */
 export function splitEmbeddedJson(text: string): MessagePart[] {
+  // Huge single-line messages (minified bundles, dumps) aren't worth scanning on every render.
+  if (text.length > MAX_SCAN_LENGTH) return [{ kind: 'text', text }];
+
   const parts: MessagePart[] = [];
   let textStart = 0;
   let index = 0;
@@ -19,8 +24,12 @@ export function splitEmbeddedJson(text: string): MessagePart[] {
     }
 
     const end = findClosingBracket(text, index);
-    const candidate = end === -1 ? null : parseJsonValue(text.slice(index, end + 1));
-    if (end === -1 || candidate === null) {
+    // An unclosed bracket (often a truncated payload) can't close later either: stop here,
+    // rather than splitting its insides into many little JSON blocks.
+    if (end === -1) break;
+
+    const candidate = parseJsonValue(text.slice(index, end + 1));
+    if (candidate === null) {
       index++;
       continue;
     }

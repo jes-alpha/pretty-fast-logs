@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from './components/EmptyState.tsx';
 import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
@@ -19,6 +19,21 @@ export function App() {
   const [source, setSource] = useState<LogSource>(EMPTY_SOURCE);
   const [sizeError, setSizeError] = useState<string | null>(null);
   const [inputHidden, setInputHidden] = useState(false);
+  const showInputButton = useRef<HTMLButtonElement>(null);
+  const hideInputButton = useRef<HTMLButtonElement>(null);
+  const movingFocus = useRef(false);
+
+  // Hiding or showing the panel removes the button that had focus; hand focus to its partner.
+  useEffect(() => {
+    if (!movingFocus.current) return;
+    movingFocus.current = false;
+    (inputHidden ? showInputButton : hideInputButton).current?.focus();
+  }, [inputHidden]);
+
+  function toggleInput(hidden: boolean) {
+    movingFocus.current = true;
+    setInputHidden(hidden);
+  }
 
   useDebouncedEffect(source, source.file ? 0 : PARSE_DELAY_MS, ({ text }) => {
     setSizeError(null);
@@ -30,6 +45,7 @@ export function App() {
       assertWithinLimit(byteLength(text));
     } catch (error) {
       if (!(error instanceof InputTooLargeError)) throw error;
+      reset(); // don't leave the previous log's results next to the error
       setSizeError(error.message);
       return;
     }
@@ -42,19 +58,26 @@ export function App() {
     <div className="flex h-screen flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Header theme={theme} onThemeChange={setTheme} />
       <main
-        className={`grid min-h-0 flex-1 grid-rows-[minmax(14rem,40%)_1fr] lg:grid-rows-1 ${
-          inputHidden ? 'lg:grid-cols-[auto_1fr]' : 'lg:grid-cols-[minmax(20rem,2fr)_3fr]'
+        className={`grid min-h-0 flex-1 lg:grid-rows-1 ${
+          inputHidden
+            ? 'grid-rows-[auto_1fr] lg:grid-cols-[auto_1fr]'
+            : 'grid-rows-[minmax(14rem,40%)_1fr] lg:grid-cols-[minmax(20rem,2fr)_3fr]'
         }`}
       >
         {inputHidden ? (
           <button
+            ref={showInputButton}
             type="button"
+            aria-label="Show raw log"
+            aria-expanded={false}
+            aria-controls="raw-log"
             onClick={() => {
-              setInputHidden(false);
+              toggleInput(false);
             }}
             className="border-b border-slate-200 px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 lg:border-r lg:border-b-0 lg:[writing-mode:vertical-rl] dark:border-slate-800 dark:hover:bg-slate-900"
           >
-            Show raw log →
+            Show raw log <span className="lg:hidden">↓</span>
+            <span className="hidden lg:inline">→</span>
           </button>
         ) : (
           <div className="flex min-h-0 flex-col border-b border-slate-200 lg:border-r lg:border-b-0 dark:border-slate-800">
@@ -62,8 +85,9 @@ export function App() {
               source={source}
               onChange={setSource}
               error={sizeError ?? state.error}
+              hideButtonRef={hideInputButton}
               onHide={() => {
-                setInputHidden(true);
+                toggleInput(true);
               }}
             />
           </div>

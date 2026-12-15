@@ -32,6 +32,16 @@ describe('splitEmbeddedJson', () => {
     ]);
   });
 
+  it('leaves a truncated payload as text instead of splitting it up', () => {
+    const text = 'Response: {"items":[{"id":1},{"id":2},{"id":3';
+    expect(splitEmbeddedJson(text)).toEqual([{ kind: 'text', text }]);
+  });
+
+  it('does not scan very long messages', () => {
+    const text = `${'x'.repeat(100_001)} {"a":1}`;
+    expect(splitEmbeddedJson(text)).toEqual([{ kind: 'text', text }]);
+  });
+
   it('ignores empty objects and unclosed brackets', () => {
     expect(hasEmbeddedJson('nothing here {}')).toBe(false);
     expect(hasEmbeddedJson('truncated {"a": 1')).toBe(false);

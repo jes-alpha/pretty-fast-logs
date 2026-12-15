@@ -17,7 +17,8 @@ interface LogViewProps {
 /** A virtualized list, so 100k entries scroll as smoothly as 10. */
 export function LogView({ entries, mode }: LogViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  // Keyed by entry object, not id: ids restart at 0 on every parse, objects don't survive one.
+  const [expanded, setExpanded] = useState<ReadonlySet<LogEntry>>(() => new Set());
 
   const timestampWidth = useMemo(() => {
     let widest = 0;
@@ -40,10 +41,10 @@ export function LogView({ entries, mode }: LogViewProps) {
     initialRect: { width: 1024, height: 800 },
   });
 
-  const toggle = useCallback((id: number) => {
+  const toggle = useCallback((entry: LogEntry) => {
     setExpanded((current) => {
       const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
+      if (!next.delete(entry)) next.add(entry);
       return next;
     });
   }, []);
@@ -81,7 +82,7 @@ export function LogView({ entries, mode }: LogViewProps) {
               ) : (
                 <LogRow
                   entry={entry}
-                  expanded={expanded.has(entry.id)}
+                  expanded={expanded.has(entry)}
                   onToggle={toggle}
                   timestampWidth={timestampWidth}
                   lineNumberWidth={lineNumberWidth}

@@ -23,6 +23,7 @@ describe('detectHttpRequest', () => {
         ['content-type', 'application/json'],
         ['accept', '*/*'],
       ],
+      source: 'message',
     });
   });
 
@@ -48,6 +49,7 @@ describe('detectHttpRequest', () => {
       status: '404',
       redirectPath: null,
       headers: [['user-agent', 'curl/8.5.0']],
+      source: 'fields',
     });
   });
 
@@ -64,6 +66,7 @@ describe('detectHttpRequest', () => {
   it('ignores messages without a request', () => {
     expect(detectHttpRequest(first('INFO Server started'))).toBeNull();
     expect(detectHttpRequest(first('INFO we GET along fine'))).toBeNull();
+    expect(detectHttpRequest(first('INFO Job will DELETE /var/log/archive/old.log'))).toBeNull();
   });
 });
 

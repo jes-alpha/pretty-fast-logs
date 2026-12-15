@@ -21,13 +21,18 @@ html.dark {
  * palettes; each theme re-points those palettes at its own colours. Midnight and Light use the
  * Tailwind defaults. See THEMES in src/lib/theme.ts.
  */
+/* Muted text (slate-500) is lightened in every dark theme so it passes WCAG AA on card surfaces. */
+html[data-theme='midnight'] {
+  --color-slate-500: #748499;
+}
+
 html[data-theme='zinc'] {
   --color-slate-50: #fafafa;
   --color-slate-100: #f4f4f5;
   --color-slate-200: #e4e4e7;
   --color-slate-300: #d4d4d8;
   --color-slate-400: #a1a1aa;
-  --color-slate-500: #71717a;
+  --color-slate-500: #83838b;
   --color-slate-600: #52525b;
   --color-slate-700: #3f3f46;
   --color-slate-800: #27272a;
@@ -49,7 +54,7 @@ html[data-theme='dracula'] {
   --color-slate-200: #e2e2dc;
   --color-slate-300: #c5c8d6;
   --color-slate-400: #9aa0bd;
-  --color-slate-500: #7a83ad;
+  --color-slate-500: #9ba1bf;
   --color-slate-600: #6272a4;
   --color-slate-700: #4d5068;
   --color-slate-800: #44475a;
@@ -71,7 +76,7 @@ html[data-theme='nord'] {
   --color-slate-200: #d8dee9;
   --color-slate-300: #b6bfcf;
   --color-slate-400: #8f9bb3;
-  --color-slate-500: #6f7d98;
+  --color-slate-500: #a6b0c3;
   --color-slate-600: #616e88;
   --color-slate-700: #4c566a;
   --color-slate-800: #434c5e;
@@ -93,7 +98,7 @@ html[data-theme='monokai'] {
   --color-slate-200: #e6e6dc;
   --color-slate-300: #c2c0b0;
   --color-slate-400: #a19e8a;
-  --color-slate-500: #8a8671;
+  --color-slate-500: #9c9985;
   --color-slate-600: #75715e;
   --color-slate-700: #49483e;
   --color-slate-800: #3e3d32;

@@ -8,7 +8,9 @@ export interface JavaSource {
   fields: Record<string, string>;
 }
 
-const LOGGER = String.raw`[A-Za-z_$][\w$]*(?:\.[\w$]+)+`;
+// A dotted name ending in a class name, e.g. com.example.App or c.e.o.OrderService.
+// The capital letter keeps "api.example.com - 200 OK" or "v1.2.3 - released" out.
+const LOGGER = String.raw`(?:[A-Za-z_$][\w$]*\.)+[A-Z][\w$]*`;
 
 // Spring Boot: "18420 --- [thread] logger : message", or "18420 --- [app] [thread] logger : message".
 const SPRING_BOOT = /^(\d+)\s+---\s+(?:\[([^\]]*)\]\s+)?\[([^\]]*)\]\s+(\S+)\s+:\s?(.*)$/;

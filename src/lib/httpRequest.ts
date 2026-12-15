@@ -6,6 +6,8 @@ export interface HttpRequestInfo {
   status: string | null;
   redirectPath: string | null;
   headers: [name: string, value: string][];
+  /** Whether it was read from the message text or from structured fields. */
+  source: 'message' | 'fields';
 }
 
 const METHODS = 'GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE|CONNECT';
@@ -37,6 +39,7 @@ function fromFields({ fields }: LogEntry): HttpRequestInfo | null {
     status: fields.status ?? fields.statusCode ?? null,
     redirectPath: null,
     headers,
+    source: 'fields',
   };
 }
 
@@ -45,12 +48,17 @@ function fromMessage(message: string): HttpRequestInfo | null {
   if (!request) return null;
   const [, method = '', url = ''] = request;
 
+  // "Job will DELETE /var/log/old.log" isn't a request: a bare path needs a headers list too.
+  const headers = parseHeaders(message);
+  if (!url.startsWith('http') && headers.length === 0) return null;
+
   return {
     method,
     url,
     status: null,
     redirectPath: REDIRECT_PATH.exec(message)?.[1] ?? null,
-    headers: parseHeaders(message),
+    headers,
+    source: 'message',
   };
 }
 

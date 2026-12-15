@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { detectHttpRequest } from '../lib/httpRequest.ts';
 import type { LogEntry } from '../parsing/index.ts';
 import { EntryBody, RawText } from './EntryDetails.tsx';
 import { ClockIcon } from './icons.tsx';
@@ -21,6 +22,9 @@ const CARD_BACKGROUNDS: Readonly<Record<string, string>> = {
 export function LogCard({ entry }: { entry: LogEntry }) {
   const [showRaw, setShowRaw] = useState(false);
   const level = entry.level ?? '';
+  const request = useMemo(() => detectHttpRequest(entry), [entry]);
+  // The request panel already shows the URL and headers: keep the message to one line.
+  const condensed = request?.source === 'message';
 
   return (
     <article
@@ -38,7 +42,7 @@ export function LogCard({ entry }: { entry: LogEntry }) {
           </span>
         )}
         <SourceChips fields={entry.fields} />
-        <span className="ml-auto flex items-center gap-2 text-slate-400 dark:text-slate-600">
+        <span className="ml-auto flex items-center gap-2 text-slate-500">
           <button
             type="button"
             aria-pressed={showRaw}
@@ -47,16 +51,19 @@ export function LogCard({ entry }: { entry: LogEntry }) {
             }}
             className="hover:text-slate-700 dark:hover:text-slate-300"
           >
-            {showRaw ? 'Hide raw' : 'Raw'}
+            Raw
           </button>
           <span className="tabular-nums">#{entry.line}</span>
         </span>
       </header>
       <div className="space-y-2 px-3 py-2">
-        <div className="break-words whitespace-pre-wrap">
+        <div
+          className={condensed ? 'truncate' : 'break-words whitespace-pre-wrap'}
+          title={condensed ? entry.message : undefined}
+        >
           <MessageText text={entry.message} />
         </div>
-        <EntryBody entry={entry} />
+        <EntryBody entry={entry} request={request} />
         {showRaw && <RawText entry={entry} />}
       </div>
     </article>

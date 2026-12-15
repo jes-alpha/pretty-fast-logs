@@ -99,6 +99,14 @@ describe('App', () => {
     expect(await screen.findByText('disk almost full')).toBeInTheDocument();
   });
 
+  it('clears old results when the input is too large', async () => {
+    const { user } = await pasteLog('INFO hello');
+    await user.paste('x'.repeat(10 * 1024 * 1024 + 1)); // added to the text already there
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The limit is 10.0 MB');
+    expect(screen.queryByRole('list', { name: 'Log entries' })).not.toBeInTheDocument();
+  });
+
   it('searches and filters by level', async () => {
     const { user, list } = await pasteLog(
       [
@@ -151,13 +159,32 @@ describe('App', () => {
     expect(document.documentElement).not.toHaveClass('dark');
   });
 
+  it('works the theme menu with the keyboard', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const trigger = screen.getByRole('button', { name: /Colour theme/ });
+
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menuitemradio', { name: /Midnight/ })).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('menuitemradio', { name: /Dracula/ })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('menuitemradio', { name: /Light/ })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it('can hide and show the raw log', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Hide ←' }));
+    await user.click(screen.getByRole('button', { name: 'Hide raw log' }));
     expect(screen.queryByLabelText('Log text')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show raw log →' }));
+    expect(screen.getByRole('button', { name: 'Show raw log' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Show raw log' }));
     expect(screen.getByLabelText('Log text')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide raw log' })).toHaveFocus();
   });
 
   it('links to GitHub issues for feedback without sending any log text', async () => {

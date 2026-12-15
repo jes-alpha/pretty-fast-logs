@@ -25,9 +25,16 @@ const COMPACT_THRESHOLD = 5_000;
 export function LogExplorer({ result }: { result: ParseResult }) {
   const [search, setSearch] = useState<SearchOptions>(EMPTY_SEARCH);
   const [levels, setLevels] = useState<ReadonlySet<LevelKey>>(() => new Set(LEVEL_KEYS));
-  const [mode, setMode] = useState<ViewMode>(() =>
-    result.entries.length > COMPACT_THRESHOLD ? 'compact' : 'cards',
-  );
+  const [mode, setMode] = useState<ViewMode>(() => defaultMode(result));
+  const [modeFor, setModeFor] = useState(defaultMode(result));
+
+  // When a new log crosses the size threshold, switch to the view that suits it. Otherwise
+  // keep whatever the person picked. (Adjusting state during render, as React recommends.)
+  const suggested = defaultMode(result);
+  if (suggested !== modeFor) {
+    setModeFor(suggested);
+    setMode(suggested);
+  }
   const [prettyJson, setPrettyJson] = useState(true);
 
   // Typing stays responsive on large logs: filtering catches up a moment later.
@@ -117,6 +124,10 @@ export function LogExplorer({ result }: { result: ParseResult }) {
       </EntryDisplayContext>
     </section>
   );
+}
+
+function defaultMode(result: ParseResult): ViewMode {
+  return result.entries.length > COMPACT_THRESHOLD ? 'compact' : 'cards';
 }
 
 interface SegmentedProps<T extends string> {

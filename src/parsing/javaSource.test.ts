@@ -62,5 +62,7 @@ describe('extractJavaSource', () => {
     expect(extractJavaSource('Server started - ready')).toBeNull();
     expect(extractJavaSource('[ROLE_USER] granted')).toBeNull();
     expect(extractJavaSource('disk gone')).toBeNull();
+    expect(extractJavaSource('api.example.com - 200 OK')).toBeNull();
+    expect(extractJavaSource('v1.2.3 - released')).toBeNull();
   });
 });

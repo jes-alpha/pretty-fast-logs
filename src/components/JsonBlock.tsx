@@ -17,8 +17,8 @@ export function JsonBlock({ value, raw }: JsonBlockProps) {
   const { highlight } = useEntryDisplay();
   const pretty = useMemo(() => JSON.stringify(value, null, 2), [value]);
   const summary = Array.isArray(value)
-    ? `JSON array (${value.length} items)`
-    : `JSON object (${Object.keys(value).length} keys)`;
+    ? `JSON array (${plural(value.length, 'item')})`
+    : `JSON object (${plural(Object.keys(value).length, 'key')})`;
 
   return (
     <div className="my-1.5 overflow-hidden rounded-md border border-slate-200 dark:border-slate-800">
@@ -67,6 +67,10 @@ export function JsonBlock({ value, raw }: JsonBlockProps) {
       )}
     </div>
   );
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 const TOKEN =
