@@ -1,5 +1,6 @@
 import type { LogEntry } from '../parsing/index.ts';
 import { EntryDetails } from './EntryDetails.tsx';
+import { Highlight } from './Highlight.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
 import { LEVEL_ROW_CLASSES } from './levelStyles.ts';
 
@@ -9,9 +10,19 @@ interface LogRowProps {
   onToggle: (id: number) => void;
   /** Width of the timestamp column in characters, or 0 to hide it. */
   timestampWidth: number;
+  /** Width of the line number column in characters. */
+  lineNumberWidth: number;
+  highlight: RegExp | null;
 }
 
-export function LogRow({ entry, expanded, onToggle, timestampWidth }: LogRowProps) {
+export function LogRow({
+  entry,
+  expanded,
+  onToggle,
+  timestampWidth,
+  lineNumberWidth,
+  highlight,
+}: LogRowProps) {
   const fieldPreview = Object.entries(entry.fields)
     .map(([key, value]) => `${key}=${value}`)
     .join(' ');
@@ -28,7 +39,10 @@ export function LogRow({ entry, expanded, onToggle, timestampWidth }: LogRowProp
         }}
         className="flex w-full items-start gap-3 px-3 py-0.5 text-left leading-6 hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none dark:hover:bg-slate-900 dark:focus-visible:bg-slate-900"
       >
-        <span className="w-12 shrink-0 text-right text-slate-400 tabular-nums select-none dark:text-slate-600">
+        <span
+          className="shrink-0 text-right text-slate-400 tabular-nums select-none dark:text-slate-600"
+          style={{ width: `${Math.max(lineNumberWidth, 3)}ch` }}
+        >
           {entry.line}
         </span>
         {timestampWidth > 0 && (
@@ -45,9 +59,15 @@ export function LogRow({ entry, expanded, onToggle, timestampWidth }: LogRowProp
         <span
           className={`min-w-0 flex-1 ${expanded ? 'break-words whitespace-pre-wrap' : 'truncate'}`}
         >
-          {entry.message || <span className="text-slate-500 italic">(no message)</span>}
+          {entry.message ? (
+            <Highlight text={entry.message} pattern={highlight} />
+          ) : (
+            <span className="text-slate-500 italic">(no message)</span>
+          )}
           {fieldPreview && (
-            <span className="ml-3 text-slate-500 dark:text-slate-500">{fieldPreview}</span>
+            <span className="ml-3 text-slate-500">
+              <Highlight text={fieldPreview} pattern={highlight} />
+            </span>
           )}
         </span>
         {entry.continuation.length > 0 && (

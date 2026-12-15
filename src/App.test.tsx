@@ -5,7 +5,7 @@ import { App } from './App.tsx';
 async function pasteAndFormat(text: string) {
   const user = userEvent.setup();
   render(<App />);
-  // fireEvent-style paste keeps special characters like { and [ literal.
+  // paste() rather than type(): type() treats { and [ as special keys.
   await user.click(screen.getByLabelText('Log text'));
   await user.paste(text);
   await user.click(screen.getByRole('button', { name: 'Format' }));
@@ -69,5 +69,59 @@ describe('App', () => {
     await user.upload(screen.getByTestId('file-input'), file);
 
     expect(await screen.findByText('disk almost full')).toBeInTheDocument();
+  });
+
+  it('searches and filters by level', async () => {
+    const user = await pasteAndFormat(
+      [
+        '2026-03-01 10:15:00 INFO Server started',
+        '2026-03-01 10:15:01 WARN Disk almost full',
+        '2026-03-01 10:15:02 ERROR Payment failed',
+      ].join('\n'),
+    );
+    const list = await screen.findByRole('list', { name: 'Log entries' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search logs' }), 'disk');
+    expect(await screen.findByText('1 of 3 entries')).toBeInTheDocument();
+    expect(within(list).getByText('Disk').tagName).toBe('MARK');
+
+    await user.clear(screen.getByRole('searchbox', { name: 'Search logs' }));
+    await user.click(screen.getByRole('button', { name: /^info/i }));
+    expect(await screen.findByText('2 of 3 entries')).toBeInTheDocument();
+    expect(within(list).queryByText('Server started')).not.toBeInTheDocument();
+  });
+
+  it('focuses search when "/" is pressed', async () => {
+    const user = await pasteAndFormat('INFO a');
+    await screen.findByRole('list', { name: 'Log entries' });
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    await user.keyboard('/');
+    expect(screen.getByRole('searchbox', { name: 'Search logs' })).toHaveFocus();
+  });
+
+  it('flags an invalid regular expression instead of failing', async () => {
+    const user = await pasteAndFormat('INFO a\nINFO b');
+    await user.click(await screen.findByRole('button', { name: 'Use regular expression' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search logs' }), '(');
+
+    expect(screen.getByRole('searchbox', { name: 'Search logs' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getByText('2 entries')).toBeInTheDocument();
+  });
+
+  it('switches between dark and light themes', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(document.documentElement).toHaveClass('dark');
+
+    await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(document.documentElement).not.toHaveClass('dark');
+
+    await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+    expect(document.documentElement).toHaveClass('dark');
   });
 });

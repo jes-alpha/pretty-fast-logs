@@ -6,7 +6,13 @@ import { LogRow } from './LogRow.tsx';
 const ESTIMATED_ROW_HEIGHT = 25;
 const MAX_TIMESTAMP_WIDTH = 32;
 
-export function LogView({ entries }: { entries: readonly LogEntry[] }) {
+interface LogViewProps {
+  entries: readonly LogEntry[];
+  /** Search matches to highlight in messages. */
+  highlight: RegExp | null;
+}
+
+export function LogView({ entries, highlight }: LogViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
 
@@ -17,6 +23,8 @@ export function LogView({ entries }: { entries: readonly LogEntry[] }) {
     }
     return Math.min(widest, MAX_TIMESTAMP_WIDTH);
   }, [entries]);
+
+  const lineNumberWidth = String(entries.at(-1)?.line ?? 1).length;
 
   // eslint-disable-next-line react-hooks/incompatible-library -- the virtualizer is used as documented
   const virtualizer = useVirtualizer({
@@ -40,7 +48,7 @@ export function LogView({ entries }: { entries: readonly LogEntry[] }) {
   if (entries.length === 0) {
     return (
       <p className="p-8 text-center text-slate-500" role="status">
-        No log entries to show.
+        No entries match the current search and filters.
       </p>
     );
   }
@@ -70,6 +78,8 @@ export function LogView({ entries }: { entries: readonly LogEntry[] }) {
                 expanded={expanded.has(entry.id)}
                 onToggle={toggle}
                 timestampWidth={timestampWidth}
+                lineNumberWidth={lineNumberWidth}
+                highlight={highlight}
               />
             </div>
           );
