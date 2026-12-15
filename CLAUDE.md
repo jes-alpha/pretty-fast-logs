@@ -10,7 +10,7 @@ Everything runs in the browser: there is no backend, no analytics and no trackin
 - Vitest + Testing Library (jsdom)
 - Parsing runs in a Web Worker so large files never block the UI
 - ESLint (typescript-eslint strict, type-checked) and Prettier
-- GitHub Actions CI, hosted as a static site on GitHub Pages
+- GitHub Actions CI. The build is a static site with relative paths; hosting is not decided yet
 
 ## Commands
 

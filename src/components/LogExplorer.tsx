@@ -7,6 +7,7 @@ import {
   type LevelKey,
   type SearchOptions,
 } from '../lib/filter.ts';
+import { issueUrl } from '../lib/issueLinks.ts';
 import type { ParseResult } from '../parsing/index.ts';
 import { ExportMenu } from './ExportMenu.tsx';
 import { FORMAT_LABELS } from './formatLabels.ts';
@@ -65,6 +66,14 @@ export function LogExplorer({ result, onReset }: LogExplorerProps) {
             : `${visible.length.toLocaleString()} of ${total.toLocaleString()} entries`}
         </span>
         <div className="ml-auto flex items-center gap-3">
+          <a
+            href={issueUrl('format', { detectedFormat: result.format })}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-slate-500 hover:text-slate-900 hover:underline dark:hover:text-slate-200"
+          >
+            Not parsed right?
+          </a>
           <ExportMenu entries={visible} />
           <button
             type="button"
