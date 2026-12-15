@@ -124,4 +124,21 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(document.documentElement).toHaveClass('dark');
   });
+
+  it('links to GitHub issues for feedback without sending any log text', async () => {
+    await pasteAndFormat('{"msg":"secret-token-123"}');
+
+    const links = [
+      screen.getByRole('link', { name: 'Report a bug' }),
+      screen.getByRole('link', { name: 'Suggest a feature' }),
+      screen.getByRole('link', { name: 'Request a log format' }),
+      await screen.findByRole('link', { name: 'Not parsed right?' }),
+    ];
+    for (const link of links) {
+      expect(link.getAttribute('href')).toMatch(
+        /^https:\/\/github\.com\/jes-alpha\/prettyLog\/issues\/new\?/,
+      );
+      expect(link.getAttribute('href')).not.toContain('secret');
+    }
+  });
 });

@@ -1,0 +1,32 @@
+name: Bug report
+description: Something doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this.
+        **Please don't paste real logs that contain secrets, tokens or personal data.** Redact them or make up a small example that shows the problem.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: A small, redacted example
+      description: A few log lines that reproduce the problem, if it's about parsing.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Filled in automatically when you use the link in the app.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: e.g. Firefox 140 on Windows 11

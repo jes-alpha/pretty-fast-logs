@@ -1,3 +1,4 @@
+import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
 import { InputPanel } from './components/InputPanel.tsx';
 import { LogExplorer } from './components/LogExplorer.tsx';
@@ -22,6 +23,7 @@ export function App() {
           />
         )}
       </main>
+      <Footer />
     </div>
   );
 }
