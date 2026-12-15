@@ -12,8 +12,16 @@ const LEADING_TIMESTAMP = new RegExp(
 // A level word, optionally wrapped in [] or (), followed by ":", " - ", whitespace or the end.
 const LEADING_WORD = /^(?:\[([A-Za-z]+)\]|\(([A-Za-z]+)\)|([A-Za-z]+))(:\s*|\s+-\s+|\s+|$)/;
 
-const CONTINUATION =
-  /^(?:\s+\S|Caused by:|\.\.\. \d+ (?:more|common frames omitted)|Traceback \(most recent call last\))/;
+const CONTINUATION = new RegExp(
+  [
+    String.raw`^\s+\S`, // indented: stack frames, wrapped output
+    String.raw`^Caused by:`,
+    String.raw`^\.\.\. \d+ (?:more|common frames omitted)`,
+    String.raw`^Traceback \(most recent call last\)`,
+    // A qualified exception name such as java.lang.IllegalStateException: ...
+    String.raw`^(?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error|Throwable)\b`,
+  ].join('|'),
+);
 
 /**
  * Parses free-form text logs: an optional leading timestamp, an optional level, then the message.

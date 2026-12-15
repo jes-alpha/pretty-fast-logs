@@ -3,10 +3,9 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
-// The app is served from https://<user>.github.io/prettyLog/ on GitHub Pages,
-// so production assets need that base path. Local dev stays at the root.
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/prettyLog/' : '/',
+// A relative base keeps the build portable: it works from any static host or sub-path.
+export default defineConfig({
+  base: './',
   plugins: [react(), tailwindcss()],
   worker: {
     format: 'es',
@@ -17,4 +16,4 @@ export default defineConfig(({ command }) => ({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
   },
-}));
+});
