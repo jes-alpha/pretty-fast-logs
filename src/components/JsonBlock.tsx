@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CopyButton } from './CopyButton.tsx';
+import { useEntryDisplay } from './entryDisplay.ts';
+import { Highlight } from './Highlight.tsx';
 import { ChevronIcon } from './icons.tsx';
 
 interface JsonBlockProps {
@@ -12,6 +14,7 @@ interface JsonBlockProps {
 export function JsonBlock({ value, raw }: JsonBlockProps) {
   const [open, setOpen] = useState(true);
   const [showRaw, setShowRaw] = useState(false);
+  const { highlight } = useEntryDisplay();
   const pretty = useMemo(() => JSON.stringify(value, null, 2), [value]);
   const summary = Array.isArray(value)
     ? `JSON array (${value.length} items)`
@@ -55,7 +58,11 @@ export function JsonBlock({ value, raw }: JsonBlockProps) {
       </div>
       {open && (
         <pre className="max-h-96 overflow-auto bg-white p-2 text-[12px] leading-5 dark:bg-slate-950">
-          {showRaw ? raw : <JsonSyntax json={pretty} />}
+          {showRaw ? (
+            <Highlight text={raw} pattern={highlight} />
+          ) : (
+            <JsonSyntax json={pretty} highlight={highlight} />
+          )}
         </pre>
       )}
     </div>
@@ -65,13 +72,18 @@ export function JsonBlock({ value, raw }: JsonBlockProps) {
 const TOKEN =
   /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
 
-function JsonSyntax({ json }: { json: string }) {
+/** Colours keys, strings, numbers and literals, and highlights search matches inside them. */
+function JsonSyntax({ json, highlight }: { json: string; highlight: RegExp | null }) {
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
 
   for (const match of json.matchAll(TOKEN)) {
     const [whole, string, colon, literal, number] = match;
-    if (match.index > cursor) nodes.push(json.slice(cursor, match.index));
+    if (match.index > cursor) {
+      nodes.push(
+        <Highlight key={`t${cursor}`} text={json.slice(cursor, match.index)} pattern={highlight} />,
+      );
+    }
 
     let className = '';
     if (string && colon) className = 'text-sky-700 dark:text-sky-300';
@@ -81,13 +93,13 @@ function JsonSyntax({ json }: { json: string }) {
 
     nodes.push(
       <span key={match.index} className={className}>
-        {string ?? whole}
+        <Highlight text={string ?? whole} pattern={highlight} />
       </span>,
     );
     if (colon) nodes.push(colon);
     cursor = match.index + whole.length;
   }
-  nodes.push(json.slice(cursor));
+  nodes.push(<Highlight key="end" text={json.slice(cursor)} pattern={highlight} />);
 
   return <>{nodes}</>;
 }

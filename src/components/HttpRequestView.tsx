@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { HttpRequestInfo } from '../lib/httpRequest.ts';
 import { CopyButton } from './CopyButton.tsx';
+import { useEntryDisplay } from './entryDisplay.ts';
+import { Highlight } from './Highlight.tsx';
 import { ChevronIcon, GlobeIcon } from './icons.tsx';
 
 const METHOD_CLASSES: Readonly<Record<string, string>> = {
@@ -15,6 +17,7 @@ const DEFAULT_METHOD_CLASS = 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark
 export function HttpRequestView({ request }: { request: HttpRequestInfo }) {
   const [headersOpen, setHeadersOpen] = useState(true);
   const [filter, setFilter] = useState('');
+  const { highlight } = useEntryDisplay();
 
   const needle = filter.trim().toLowerCase();
   const headers = needle
@@ -32,7 +35,9 @@ export function HttpRequestView({ request }: { request: HttpRequestInfo }) {
           >
             {request.method}
           </span>
-          <span className="min-w-0 flex-1 break-all leading-5">{request.url}</span>
+          <span className="min-w-0 flex-1 break-all leading-5">
+            <Highlight text={request.url} pattern={highlight} />
+          </span>
           {request.status && (
             <span className="rounded bg-slate-200 px-1.5 leading-5 dark:bg-slate-800">
               {request.status}
@@ -91,8 +96,12 @@ export function HttpRequestView({ request }: { request: HttpRequestInfo }) {
                   key={`${name}-${index}`}
                   className="contents [&>*]:border-t [&>*]:border-slate-100 [&>*]:px-2 [&>*]:py-0.5 dark:[&>*]:border-slate-900"
                 >
-                  <dt className="text-sky-700 dark:text-sky-300">{name}</dt>
-                  <dd className="break-all">{value}</dd>
+                  <dt className="text-sky-700 dark:text-sky-300">
+                    <Highlight text={name} pattern={highlight} />
+                  </dt>
+                  <dd className="break-all">
+                    <Highlight text={value} pattern={highlight} />
+                  </dd>
                 </div>
               ))}
               {headers.length === 0 && (
