@@ -15,3 +15,96 @@ html {
 html.dark {
   color-scheme: dark;
 }
+
+/*
+ * Colour themes. Components are written with Tailwind's slate (neutrals) and sky (accent)
+ * palettes; each theme re-points those palettes at its own colours. Midnight and Light use the
+ * Tailwind defaults. See THEMES in src/lib/theme.ts.
+ */
+html[data-theme='zinc'] {
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f5;
+  --color-slate-200: #e4e4e7;
+  --color-slate-300: #d4d4d8;
+  --color-slate-400: #a1a1aa;
+  --color-slate-500: #71717a;
+  --color-slate-600: #52525b;
+  --color-slate-700: #3f3f46;
+  --color-slate-800: #27272a;
+  --color-slate-900: #18181b;
+  --color-slate-950: #09090b;
+  --color-sky-100: #d1fae5;
+  --color-sky-200: #a7f3d0;
+  --color-sky-300: #6ee7b7;
+  --color-sky-400: #34d399;
+  --color-sky-500: #10b981;
+  --color-sky-600: #059669;
+  --color-sky-800: #065f46;
+  --color-sky-950: #022c22;
+}
+
+html[data-theme='dracula'] {
+  --color-slate-50: #ffffff;
+  --color-slate-100: #f8f8f2;
+  --color-slate-200: #e2e2dc;
+  --color-slate-300: #c5c8d6;
+  --color-slate-400: #9aa0bd;
+  --color-slate-500: #7a83ad;
+  --color-slate-600: #6272a4;
+  --color-slate-700: #4d5068;
+  --color-slate-800: #44475a;
+  --color-slate-900: #343746;
+  --color-slate-950: #282a36;
+  --color-sky-100: #f3e8ff;
+  --color-sky-200: #e2cdfd;
+  --color-sky-300: #d6b8fc;
+  --color-sky-400: #bd93f9;
+  --color-sky-500: #a77bf3;
+  --color-sky-600: #9061e6;
+  --color-sky-800: #5b3a9e;
+  --color-sky-950: #3b2a5c;
+}
+
+html[data-theme='nord'] {
+  --color-slate-50: #eceff4;
+  --color-slate-100: #e5e9f0;
+  --color-slate-200: #d8dee9;
+  --color-slate-300: #b6bfcf;
+  --color-slate-400: #8f9bb3;
+  --color-slate-500: #6f7d98;
+  --color-slate-600: #616e88;
+  --color-slate-700: #4c566a;
+  --color-slate-800: #434c5e;
+  --color-slate-900: #3b4252;
+  --color-slate-950: #2e3440;
+  --color-sky-100: #e3f3f7;
+  --color-sky-200: #c4e5ee;
+  --color-sky-300: #a3d4e0;
+  --color-sky-400: #88c0d0;
+  --color-sky-500: #81a1c1;
+  --color-sky-600: #5e81ac;
+  --color-sky-800: #3e5a80;
+  --color-sky-950: #2a3b52;
+}
+
+html[data-theme='monokai'] {
+  --color-slate-50: #ffffff;
+  --color-slate-100: #f8f8f2;
+  --color-slate-200: #e6e6dc;
+  --color-slate-300: #c2c0b0;
+  --color-slate-400: #a19e8a;
+  --color-slate-500: #8a8671;
+  --color-slate-600: #75715e;
+  --color-slate-700: #49483e;
+  --color-slate-800: #3e3d32;
+  --color-slate-900: #2f302a;
+  --color-slate-950: #272822;
+  --color-sky-100: #f0fbd9;
+  --color-sky-200: #dcf5a8;
+  --color-sky-300: #c4ee72;
+  --color-sky-400: #a6e22e;
+  --color-sky-500: #8fc31f;
+  --color-sky-600: #739e17;
+  --color-sky-800: #4a6612;
+  --color-sky-950: #2c3a0d;
+}

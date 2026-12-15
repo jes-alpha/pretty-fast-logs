@@ -1,44 +1,60 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type DragEvent } from 'react';
 import { MAX_INPUT_BYTES } from '../config.ts';
-import { assertWithinLimit, byteLength, formatBytes, readLogFile } from '../lib/input.ts';
+import { formatBytes, readLogFile } from '../lib/input.ts';
 import { SAMPLE_LOGS } from '../samples.ts';
 
-interface InputPanelProps {
-  onSubmit: (text: string) => void;
-  busy: boolean;
-  error: string | null;
+/** Files bigger than this are parsed but not put in the textarea, which gets slow. */
+const EDITABLE_FILE_BYTES = 1024 * 1024;
+
+export interface LogSource {
+  text: string;
+  /** Set when the text came from a file. */
+  file: { name: string; size: number } | null;
 }
 
-export function InputPanel({ onSubmit, busy, error: parseError }: InputPanelProps) {
-  const [text, setText] = useState('');
+interface InputPanelProps {
+  source: LogSource;
+  onChange: (source: LogSource) => void;
+  error: string | null;
+  onHide: () => void;
+}
+
+const toolButton =
+  'rounded-md border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800';
+
+/** The raw log: type or paste into it, open or drop a file, or load a sample. */
+export function InputPanel({ source, onChange, error: parseError, onHide }: InputPanelProps) {
   const [inputError, setInputError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const error = inputError ?? parseError;
+  const editable = !source.file || source.file.size <= EDITABLE_FILE_BYTES;
+  const stats = useTextStats(source.text);
 
-  function submit(value: string) {
-    if (value.trim() === '') {
-      setInputError('Paste some log text or choose a file first.');
-      return;
-    }
-    try {
-      assertWithinLimit(byteLength(value));
-    } catch (err) {
-      setInputError(errorMessage(err));
-      return;
-    }
+  function setText(text: string) {
     setInputError(null);
-    onSubmit(value);
+    onChange({ text, file: null });
   }
 
   async function loadFile(file: File | undefined) {
     if (!file) return;
     try {
-      // Large files go straight to the parser: putting megabytes into a textarea is slow.
-      submit(await readLogFile(file));
+      const text = await readLogFile(file);
+      setInputError(null);
+      onChange({ text, file: { name: file.name, size: file.size } });
     } catch (err) {
       setInputError(errorMessage(err));
+    }
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      setText(await navigator.clipboard.readText());
+    } catch {
+      setInputError(
+        'The browser blocked clipboard access. Click the box and press Ctrl+V instead.',
+      );
     }
   }
 
@@ -48,16 +64,10 @@ export function InputPanel({ onSubmit, busy, error: parseError }: InputPanelProp
     void loadFile(event.dataTransfer.files[0]);
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      submit(text);
-    }
-  }
-
   return (
     <section
-      className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 sm:p-8"
+      aria-label="Raw log"
+      className="flex min-h-0 flex-1 flex-col"
       onDragOver={(event) => {
         event.preventDefault();
         setDragging(true);
@@ -67,101 +77,124 @@ export function InputPanel({ onSubmit, busy, error: parseError }: InputPanelProp
       }}
       onDrop={handleDrop}
     >
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight">Make your logs readable</h2>
-        <p className="mt-1 text-slate-600 dark:text-slate-400">
-          Paste a log, drop a file or try a sample. JSON lines, logfmt, Nginx/Apache access logs,
-          syslog and plain text are detected automatically.
-        </p>
+      <div className="space-y-2 border-b border-slate-200 px-4 py-2 dark:border-slate-800">
+        <div className="flex items-center gap-2 text-sm">
+          <h2 className="font-medium">Raw log</h2>
+          <span className="text-xs text-slate-500 tabular-nums">
+            {stats.lines.toLocaleString()} lines, {stats.chars.toLocaleString()} chars
+          </span>
+          <button
+            type="button"
+            onClick={onHide}
+            className="ml-auto text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+          >
+            Hide ←
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" className={toolButton} onClick={() => fileInput.current?.click()}>
+            Open file…
+          </button>
+          <button type="button" className={toolButton} onClick={() => void pasteFromClipboard()}>
+            Paste
+          </button>
+          <button
+            type="button"
+            className={toolButton}
+            disabled={source.text === ''}
+            onClick={() => {
+              setText('');
+            }}
+          >
+            Clear
+          </button>
+          <label className="ml-auto flex items-center gap-1 text-xs text-slate-500">
+            Sample
+            <select
+              value=""
+              onChange={(event) => {
+                const sample = SAMPLE_LOGS.find((s) => s.id === event.target.value);
+                if (sample) setText(sample.text);
+              }}
+              className="rounded-md border border-slate-300 bg-white px-1 py-0.5 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value="">Choose…</option>
+              {SAMPLE_LOGS.map((sample) => (
+                <option key={sample.id} value={sample.id}>
+                  {sample.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".log,.txt,.json,.jsonl,.ndjson,text/*"
+            className="hidden"
+            data-testid="file-input"
+            onChange={(event) => {
+              void loadFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+        </div>
       </div>
 
-      <label htmlFor="log-input" className="sr-only">
-        Log text
-      </label>
-      <textarea
-        id="log-input"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-        onKeyDown={handleKeyDown}
-        spellCheck={false}
-        placeholder={
-          dragging
-            ? 'Drop the file to open it'
-            : 'Paste log lines here, or drag a file onto the page'
-        }
-        className={`min-h-64 flex-1 resize-none rounded-lg border bg-white p-3 font-mono text-[13px] outline-none focus:ring-2 focus:ring-sky-500 dark:bg-slate-900 ${
-          dragging ? 'border-sky-500 ring-2 ring-sky-500' : 'border-slate-300 dark:border-slate-700'
-        }`}
-      />
-
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="px-4 pt-2 text-sm text-red-600 dark:text-red-400">
           {error}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            submit(text);
-          }}
-          disabled={busy}
-          className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-60"
-        >
-          {busy ? 'Formatting…' : 'Format'}
-        </button>
-        <button
-          type="button"
-          onClick={() => fileInput.current?.click()}
-          disabled={busy}
-          className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
-        >
-          Open file…
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".log,.txt,.json,.jsonl,.ndjson,text/*"
-          className="hidden"
-          data-testid="file-input"
-          onChange={(event) => {
-            void loadFile(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
-        <span className="text-xs text-slate-500">
-          Up to {formatBytes(MAX_INPUT_BYTES)} · Ctrl+Enter to format
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-slate-500">Try a sample:</span>
-        {SAMPLE_LOGS.map((sample) => (
-          <button
-            key={sample.id}
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setText(sample.text);
-              submit(sample.text);
+      <div className="flex min-h-0 flex-1 flex-col p-3">
+        <label htmlFor="log-input" className="sr-only">
+          Log text
+        </label>
+        {editable ? (
+          <textarea
+            id="log-input"
+            value={source.text}
+            onChange={(event) => {
+              setText(event.target.value);
             }}
-            className="rounded-full border border-slate-300 px-3 py-0.5 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            {sample.label}
-          </button>
-        ))}
+            spellCheck={false}
+            placeholder={
+              dragging
+                ? 'Drop the file to open it'
+                : 'Paste log lines here, or drop a file.\n\nJSON lines, logfmt, Spring Boot, Logback, Log4j, Nginx/Apache access logs, syslog and plain text are detected automatically. Up to ' +
+                  formatBytes(MAX_INPUT_BYTES) +
+                  '.'
+            }
+            className={`min-h-48 flex-1 resize-none rounded-lg border bg-white p-3 font-mono text-[12px] leading-5 outline-none focus:ring-2 focus:ring-sky-500 dark:bg-slate-900 ${
+              dragging
+                ? 'border-sky-500 ring-2 ring-sky-500'
+                : 'border-slate-300 dark:border-slate-700'
+            }`}
+          />
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm dark:border-slate-700">
+            <p className="font-medium break-all">{source.file?.name}</p>
+            <p className="text-slate-500">
+              {formatBytes(source.file?.size ?? 0)}. Too big to edit here, but it is fully parsed.
+            </p>
+          </div>
+        )}
       </div>
-
-      <p className="text-xs text-slate-500">
-        Your logs never leave your browser. Parsing runs on your device and nothing is uploaded.
-      </p>
     </section>
   );
 }
 
+function useTextStats(text: string) {
+  const deferred = useDeferredValue(text);
+  return useMemo(() => {
+    if (deferred === '') return { lines: 0, chars: 0 };
+    let lines = 1;
+    for (let i = deferred.indexOf('\n'); i !== -1; i = deferred.indexOf('\n', i + 1)) lines++;
+    if (deferred.endsWith('\n')) lines--;
+    return { lines, chars: deferred.length };
+  }, [deferred]);
+}
+
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong reading that input.';
+  return err instanceof Error ? err.message : 'Something went wrong reading that file.';
 }

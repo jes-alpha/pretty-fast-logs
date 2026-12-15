@@ -1,5 +1,6 @@
 import type { LogEntry } from '../parsing/index.ts';
 import { EntryDetails } from './EntryDetails.tsx';
+import { useEntryDisplay } from './entryDisplay.ts';
 import { Highlight } from './Highlight.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
 import { LEVEL_ROW_CLASSES } from './levelStyles.ts';
@@ -12,7 +13,6 @@ interface LogRowProps {
   timestampWidth: number;
   /** Width of the line number column in characters. */
   lineNumberWidth: number;
-  highlight: RegExp | null;
 }
 
 export function LogRow({
@@ -21,8 +21,8 @@ export function LogRow({
   onToggle,
   timestampWidth,
   lineNumberWidth,
-  highlight,
 }: LogRowProps) {
+  const { highlight } = useEntryDisplay();
   const fieldPreview = Object.entries(entry.fields)
     .map(([key, value]) => `${key}=${value}`)
     .join(' ');

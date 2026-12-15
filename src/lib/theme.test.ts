@@ -1,26 +1,33 @@
-import { applyTheme, readStoredTheme, THEME_STORAGE_KEY } from './theme.ts';
+import { THEMES, THEME_STORAGE_KEY, applyTheme, readStoredTheme } from './theme.ts';
 
 describe('theme', () => {
   afterEach(() => {
     localStorage.clear();
   });
 
-  it('defaults to dark', () => {
-    expect(readStoredTheme()).toBe('dark');
+  it('defaults to the midnight dark theme', () => {
+    expect(readStoredTheme()).toBe('midnight');
   });
 
   it('ignores unexpected stored values', () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'purple');
-    expect(readStoredTheme()).toBe('dark');
+    expect(readStoredTheme()).toBe('midnight');
   });
 
-  it('applies and remembers the chosen theme', () => {
-    applyTheme('light');
-    expect(document.documentElement).not.toHaveClass('dark');
+  it('understands the values saved by version 1.0', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+    expect(readStoredTheme()).toBe('midnight');
+    localStorage.setItem(THEME_STORAGE_KEY, 'light');
     expect(readStoredTheme()).toBe('light');
-
-    applyTheme('dark');
-    expect(document.documentElement).toHaveClass('dark');
-    expect(readStoredTheme()).toBe('dark');
   });
+
+  it.each(THEMES.map((theme) => [theme.id, theme.dark] as const))(
+    'applies and remembers %s',
+    (id, dark) => {
+      applyTheme(id);
+      expect(document.documentElement.dataset.theme).toBe(id);
+      expect(document.documentElement.classList.contains('dark')).toBe(dark);
+      expect(readStoredTheme()).toBe(id);
+    },
+  );
 });

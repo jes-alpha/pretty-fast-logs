@@ -1,3 +1,4 @@
+import { extractJavaSource } from './javaSource.ts';
 import { normalizeLevel } from './levels.ts';
 import type { ParsedLine } from './types.ts';
 
@@ -55,6 +56,16 @@ export function parsePlainLine(line: string): ParsedLine {
       level = candidate;
       rest = rest.slice(whole.length);
     }
+  }
+
+  const source = extractJavaSource(rest.trim());
+  if (source) {
+    return {
+      timestamp,
+      level: level ?? source.level,
+      message: source.message.trim(),
+      fields: source.fields,
+    };
   }
 
   return { timestamp, level, message: rest.trim(), fields: {} };

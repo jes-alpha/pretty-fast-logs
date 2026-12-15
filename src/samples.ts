@@ -11,6 +11,34 @@ const lines = (...rows: string[]) => rows.join('\n');
 
 export const SAMPLE_LOGS: readonly SampleLog[] = [
   {
+    id: 'spring',
+    label: 'Spring Boot',
+    text: lines(
+      '2026-03-01T10:15:00.042+01:00  INFO 18420 --- [           main] c.e.shop.ShopApplication                 : Starting ShopApplication using Java 21 with PID 18420',
+      '2026-03-01T10:15:00.890+01:00  INFO 18420 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)',
+      "2026-03-01T10:15:01.120+01:00 DEBUG 18420 --- [nio-8080-exec-1] c.e.shop.security.JwtAuthFilter          : Authenticated user 'usr_1001' with roles [ROLE_USER]",
+      '2026-03-01T10:15:01.200+01:00  INFO 18420 --- [nio-8080-exec-1] c.e.shop.service.UserService             : Loaded session user: {"userId": 1001, "username": "sample_user", "preferences": {"theme": "dark", "emails": false}}',
+      '2026-03-01T10:15:01.340+01:00  INFO 18420 --- [nio-8080-exec-1] c.e.shop.controller.CheckoutController   : Checkout requested [traceId=4bf92f35, reqId=req_42] payload: {"amount": 25.40, "currency": "EUR", "items": [{"id": "sku_1192", "qty": 2}]}',
+      '2026-03-01T10:15:01.520+01:00  WARN 18420 --- [nio-8080-exec-1] c.e.shop.service.InventoryClient         : Inventory latency 412ms is above the 300ms threshold',
+      '2026-03-01T10:15:02.015+01:00 ERROR 18420 --- [nio-8080-exec-1] c.e.shop.service.PaymentService          : Payment authorization failed for orderId=ord_4821',
+      'java.lang.IllegalStateException: Payment gateway returned HTTP 502 Bad Gateway',
+      '\tat com.example.shop.service.PaymentService.authorize(PaymentService.java:142)',
+      '\tat com.example.shop.controller.CheckoutController.checkout(CheckoutController.java:54)',
+      'Caused by: java.net.ConnectException: Connection refused: payments.example.internal:8443',
+      '\tat java.base/sun.nio.ch.Net.pollConnect(Native Method)',
+      '\t... 38 common frames omitted',
+      '2026-03-01T10:15:02.180+01:00 TRACE 18420 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed 500 INTERNAL_SERVER_ERROR in 840ms',
+    ),
+  },
+  {
+    id: 'http',
+    label: 'HTTP request',
+    text: lines(
+      '2026-03-01T10:15:03.100+01:00  INFO 18420 --- [ctor-http-nio-2] c.e.gateway.RequestLoggingFilter         : POST https://api.example.com/v1/password-resets, redirect path: /v1/password-resets/confirm, headers: [host:"api.example.com", content-type:"application/json", content-length:"52", accept:"application/json", user-agent:"Mozilla/5.0 (X11; Linux x86_64)", x-request-id:"0f8a9c2e-7d41-4b6a-9e3f-5a1b2c3d4e5f", accept-language:"en-GB,en;q=0.9"]',
+      '2026-03-01T10:15:03.164+01:00  INFO 18420 --- [ctor-http-nio-2] c.e.gateway.RequestLoggingFilter         : Responded 202 in 64ms',
+    ),
+  },
+  {
     id: 'json',
     label: 'JSON lines',
     text: lines(

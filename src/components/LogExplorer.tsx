@@ -9,23 +9,26 @@ import {
 } from '../lib/filter.ts';
 import { issueUrl } from '../lib/issueLinks.ts';
 import type { ParseResult } from '../parsing/index.ts';
+import { EntryDisplayContext, type EntryDisplay } from './entryDisplay.ts';
 import { ExportMenu } from './ExportMenu.tsx';
-import { FORMAT_LABELS } from './formatLabels.ts';
+import { formatLabel } from './formatLabels.ts';
 import { LevelFilter } from './LevelFilter.tsx';
-import { LogView } from './LogView.tsx';
+import { LogView, type ViewMode } from './LogView.tsx';
 import { SearchBox } from './SearchBox.tsx';
-
-interface LogExplorerProps {
-  result: ParseResult;
-  onReset: () => void;
-}
 
 const EMPTY_SEARCH: SearchOptions = { query: '', regex: false, caseSensitive: false };
 
-/** The formatted log with its toolbar: search, level filters, export. */
-export function LogExplorer({ result, onReset }: LogExplorerProps) {
+// Cards are the nicer read; past this many entries we start in the denser compact view.
+const COMPACT_THRESHOLD = 5_000;
+
+/** The parsed log with its toolbar: search, level filters, view options, export. */
+export function LogExplorer({ result }: { result: ParseResult }) {
   const [search, setSearch] = useState<SearchOptions>(EMPTY_SEARCH);
   const [levels, setLevels] = useState<ReadonlySet<LevelKey>>(() => new Set(LEVEL_KEYS));
+  const [mode, setMode] = useState<ViewMode>(() =>
+    result.entries.length > COMPACT_THRESHOLD ? 'compact' : 'cards',
+  );
+  const [prettyJson, setPrettyJson] = useState(true);
 
   // Typing stays responsive on large logs: filtering catches up a moment later.
   const deferredSearch = useDeferredValue(search);
@@ -36,6 +39,10 @@ export function LogExplorer({ result, onReset }: LogExplorerProps) {
   const visible = useMemo(
     () => filterEntries(result.entries, levels, pattern),
     [result.entries, levels, pattern],
+  );
+  const display = useMemo<EntryDisplay>(
+    () => ({ highlight: pattern, prettyJson }),
+    [pattern, prettyJson],
   );
 
   const toggleLevel = useCallback((level: LevelKey) => {
@@ -49,23 +56,17 @@ export function LogExplorer({ result, onReset }: LogExplorerProps) {
   const total = result.entries.length;
 
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-2 text-sm dark:border-slate-800">
-        <span className="rounded bg-slate-200 px-2 py-0.5 font-medium dark:bg-slate-800">
-          {FORMAT_LABELS[result.format]}
-        </span>
-        <SearchBox
-          options={search}
-          onChange={setSearch}
-          error={searchPattern.ok ? null : searchPattern.error}
-        />
-        <LevelFilter counts={counts} enabled={levels} onToggle={toggleLevel} />
-        <span className="text-slate-600 tabular-nums dark:text-slate-400" role="status">
-          {visible.length === total
-            ? `${total.toLocaleString()} entries`
-            : `${visible.length.toLocaleString()} of ${total.toLocaleString()} entries`}
-        </span>
-        <div className="ml-auto flex items-center gap-3">
+    <section className="flex min-h-0 flex-1 flex-col" aria-label="Parsed entries">
+      <div className="space-y-2 border-b border-slate-200 px-4 py-2 text-sm dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="rounded bg-slate-200 px-2 py-0.5 font-medium dark:bg-slate-800">
+            {formatLabel(result)}
+          </span>
+          <span className="text-slate-600 tabular-nums dark:text-slate-400" role="status">
+            {visible.length === total
+              ? `${total.toLocaleString()} entries`
+              : `${visible.length.toLocaleString()} of ${total.toLocaleString()} entries`}
+          </span>
           <a
             href={issueUrl('format', { detectedFormat: result.format })}
             target="_blank"
@@ -74,17 +75,81 @@ export function LogExplorer({ result, onReset }: LogExplorerProps) {
           >
             Not parsed right?
           </a>
-          <ExportMenu entries={visible} />
-          <button
-            type="button"
-            onClick={onReset}
-            className="rounded-md border border-slate-300 px-3 py-1 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            New log
-          </button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Segmented
+              label="View"
+              value={mode}
+              options={[
+                ['cards', 'Cards'],
+                ['compact', 'Compact'],
+              ]}
+              onChange={setMode}
+            />
+            <button
+              type="button"
+              aria-pressed={prettyJson}
+              onClick={() => {
+                setPrettyJson((value) => !value);
+              }}
+              title="Format JSON found inside messages and fields"
+              className={`rounded border px-2 py-0.5 font-mono text-xs ${
+                prettyJson
+                  ? 'border-sky-500 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'
+                  : 'border-slate-300 text-slate-500 dark:border-slate-700'
+              }`}
+            >
+              {'{ }'} Pretty JSON
+            </button>
+            <ExportMenu entries={visible} />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <SearchBox
+            options={search}
+            onChange={setSearch}
+            error={searchPattern.ok ? null : searchPattern.error}
+          />
+          <LevelFilter counts={counts} enabled={levels} onToggle={toggleLevel} />
         </div>
       </div>
-      <LogView entries={visible} highlight={pattern} />
-    </>
+      <EntryDisplayContext value={display}>
+        <LogView entries={visible} mode={mode} />
+      </EntryDisplayContext>
+    </section>
+  );
+}
+
+interface SegmentedProps<T extends string> {
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+}
+
+function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex overflow-hidden rounded border border-slate-300 text-xs dark:border-slate-700"
+    >
+      {options.map(([option, text]) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={option === value}
+          onClick={() => {
+            onChange(option);
+          }}
+          className={`px-2 py-0.5 ${
+            option === value
+              ? 'bg-slate-200 font-medium dark:bg-slate-800'
+              : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-900'
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }
