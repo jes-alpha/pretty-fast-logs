@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-15
+
+### Fixed
+
+- "The parser stopped unexpectedly" no longer appears when the background parser can't load or
+  crashes, for example when the page outlives the dev server that served it. Parsing now falls
+  back to the main thread instead.
+- `package-lock.json` now matches the 1.0.0 version and Node requirement.
+
 ## [1.0.0] - 2026-12-15
 
 First release.
