@@ -7,11 +7,13 @@ import {
   type LevelKey,
   type SearchOptions,
 } from '../lib/filter.ts';
+import { countIssues, resolveFixes } from '../lib/fixes.ts';
 import { issueUrl } from '../lib/issueLinks.ts';
 import type { ParseResult } from '../parsing/index.ts';
 import { EntryDisplayContext, type EntryDisplay } from './entryDisplay.ts';
 import { ExportMenu } from './ExportMenu.tsx';
 import { formatLabel } from './formatLabels.ts';
+import { WarningIcon } from './icons.tsx';
 import { LevelFilter } from './LevelFilter.tsx';
 import { LogView, type ViewMode } from './LogView.tsx';
 import { SearchBox } from './SearchBox.tsx';
@@ -37,19 +39,44 @@ export function LogExplorer({ result }: { result: ParseResult }) {
   }
   const [prettyJson, setPrettyJson] = useState(true);
 
+  // Fixes are opt-in: per line, or for every line with auto-fix. Choices are per parse.
+  const [autoFix, setAutoFix] = useState(false);
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [fixChoices, setFixChoices] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  const [choicesFor, setChoicesFor] = useState(result);
+  if (choicesFor !== result) {
+    setChoicesFor(result);
+    setFixChoices(new Map());
+  }
+  const setFixed = useCallback((id: number, fixed: boolean) => {
+    setFixChoices((current) => new Map(current).set(id, fixed));
+  }, []);
+  const toggleAutoFix = () => {
+    // Switching auto-fix is a fresh decision for every line, so earlier per-line choices go.
+    setAutoFix((value) => !value);
+    setFixChoices(new Map());
+  };
+
+  const entries = useMemo(
+    () => resolveFixes(result.entries, autoFix, fixChoices),
+    [result.entries, autoFix, fixChoices],
+  );
+  const issueCounts = useMemo(() => countIssues(result.entries), [result.entries]);
+  const showOnlyIssues = onlyIssues && issueCounts.flagged > 0;
+
   // Typing stays responsive on large logs: filtering catches up a moment later.
   const deferredSearch = useDeferredValue(search);
   const searchPattern = useMemo(() => buildSearchPattern(deferredSearch), [deferredSearch]);
   const pattern = searchPattern.ok ? searchPattern.pattern : null;
 
-  const counts = useMemo(() => countLevels(result.entries), [result.entries]);
-  const visible = useMemo(
-    () => filterEntries(result.entries, levels, pattern),
-    [result.entries, levels, pattern],
-  );
+  const counts = useMemo(() => countLevels(entries), [entries]);
+  const visible = useMemo(() => {
+    const matching = filterEntries(entries, levels, pattern);
+    return showOnlyIssues ? matching.filter((entry) => entry.issue) : matching;
+  }, [entries, levels, pattern, showOnlyIssues]);
   const display = useMemo<EntryDisplay>(
-    () => ({ highlight: pattern, prettyJson }),
-    [pattern, prettyJson],
+    () => ({ highlight: pattern, prettyJson, autoFix, setFixed }),
+    [pattern, prettyJson, autoFix, setFixed],
   );
 
   const toggleLevel = useCallback((level: LevelKey) => {
@@ -82,6 +109,26 @@ export function LogExplorer({ result }: { result: ParseResult }) {
           >
             Not parsed right?
           </a>
+          {issueCounts.flagged > 0 && (
+            <button
+              type="button"
+              aria-pressed={showOnlyIssues}
+              onClick={() => {
+                setOnlyIssues((value) => !value);
+              }}
+              title={showOnlyIssues ? 'Show all entries' : 'Show only the lines with a problem'}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs ${
+                showOnlyIssues
+                  ? 'border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
+                  : 'border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40'
+              }`}
+            >
+              <WarningIcon className="size-3" />
+              {issueCounts.flagged === 1
+                ? '1 line needs a look'
+                : `${issueCounts.flagged.toLocaleString()} lines need a look`}
+            </button>
+          )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Segmented
               label="View"
@@ -107,6 +154,22 @@ export function LogExplorer({ result }: { result: ParseResult }) {
             >
               {'{ }'} Pretty JSON
             </button>
+            {issueCounts.fixable > 0 && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoFix}
+                onClick={toggleAutoFix}
+                title="Apply the safe fixes to every flagged line. Fixed lines stay marked, and each can be undone."
+                className={`rounded border px-2 py-0.5 text-xs ${
+                  autoFix
+                    ? 'border-sky-500 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'
+                    : 'border-slate-300 text-slate-500 dark:border-slate-700'
+                }`}
+              >
+                Auto-fix {autoFix ? 'on' : 'off'}
+              </button>
+            )}
             <ExportMenu entries={visible} />
           </div>
         </div>
@@ -120,7 +183,7 @@ export function LogExplorer({ result }: { result: ParseResult }) {
         </div>
       </div>
       <EntryDisplayContext value={display}>
-        <LogView entries={visible} mode={mode} />
+        <LogView entries={visible} mode={mode} source={result} />
       </EntryDisplayContext>
     </section>
   );

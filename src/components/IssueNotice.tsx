@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import type { LineFix, LineIssue, LogEntry } from '../parsing/index.ts';
+import { useEntryDisplay } from './entryDisplay.ts';
+import { WarningIcon, WrenchIcon } from './icons.tsx';
+
+const box = 'space-y-1.5 rounded border px-2.5 py-2 font-sans text-xs';
+const linkButton = 'underline underline-offset-2 hover:no-underline';
+
+/**
+ * Says what is wrong with a line and, when a safe fix exists, offers it. Once fixed, it says
+ * so and lists every change, with the original one click away. Fixes are never silent.
+ */
+export function IssueNotice({ entry }: { entry: LogEntry }) {
+  const issue = entry.issue;
+  if (!issue) return null;
+  return entry.fixed && issue.fix ? (
+    <FixedNotice entry={entry} issue={issue} fix={issue.fix} />
+  ) : (
+    <OpenNotice entry={entry} issue={issue} />
+  );
+}
+
+function OpenNotice({ entry, issue }: { entry: LogEntry; issue: LineIssue }) {
+  const { setFixed } = useEntryDisplay();
+  const fix = issue.fix;
+
+  return (
+    <div
+      role="note"
+      aria-label={`Problem on line ${String(entry.line)}`}
+      className={`${box} border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100`}
+    >
+      <p className="flex items-start gap-1.5">
+        <WarningIcon className="mt-px size-3.5 text-amber-700 dark:text-amber-400" />
+        <span>
+          <strong className="font-semibold">{issue.title}.</strong>{' '}
+          {issue.note ?? 'Shown as it is until you fix it.'}
+        </span>
+      </p>
+      {fix ? (
+        <div className="flex flex-wrap items-end justify-between gap-2 pl-5">
+          <ChangeList label="Suggested fix" changes={fix.changes} />
+          <button
+            type="button"
+            onClick={() => {
+              setFixed(entry.id, true);
+            }}
+            className="rounded bg-amber-700 px-2 py-0.5 font-medium text-white hover:bg-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+          >
+            Fix this line
+          </button>
+        </div>
+      ) : (
+        <p className="pl-5 text-amber-800 dark:text-amber-300/90">
+          No safe fix, so nothing is changed.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function FixedNotice({ entry, issue, fix }: { entry: LogEntry; issue: LineIssue; fix: LineFix }) {
+  const { setFixed, autoFix } = useEntryDisplay();
+  const [showOriginal, setShowOriginal] = useState(false);
+
+  return (
+    <div
+      role="note"
+      aria-label={`Fixed line ${String(entry.line)}`}
+      className={`${box} border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100`}
+    >
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <p className="flex items-start gap-1.5">
+          <WrenchIcon className="mt-px size-3.5 text-sky-700 dark:text-sky-400" />
+          <span>
+            <strong className="font-semibold">{autoFix ? 'Auto-fixed' : 'Fixed'}:</strong>{' '}
+            {issue.title.charAt(0).toLowerCase() + issue.title.slice(1)}. The original text is kept.
+          </span>
+        </p>
+        <span className="ml-auto flex gap-3">
+          <button
+            type="button"
+            aria-expanded={showOriginal}
+            onClick={() => {
+              setShowOriginal((value) => !value);
+            }}
+            className={linkButton}
+          >
+            {showOriginal ? 'Hide original' : 'Compare with original'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFixed(entry.id, false);
+            }}
+            className={linkButton}
+          >
+            Undo fix
+          </button>
+        </span>
+      </div>
+      <div className="pl-5">
+        <ChangeList label="Changes" changes={fix.changes} />
+      </div>
+      {showOriginal && (
+        <div className="grid gap-1.5 pl-5 font-mono text-[12px]">
+          <Snippet label="Original" text={entry.raw} />
+          <Snippet label="Fixed" text={fix.text} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChangeList({ label, changes }: { label: string; changes: readonly string[] }) {
+  return (
+    <div>
+      <span className="font-medium">{label}:</span>
+      <ul className="list-disc pl-5">
+        {changes.map((change) => (
+          <li key={change}>{change}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Snippet({ label, text }: { label: string; text: string }) {
+  return (
+    <div>
+      <div className="font-sans text-[11px] font-medium">{label}</div>
+      <pre className="overflow-x-auto rounded bg-white p-1.5 whitespace-pre-wrap text-slate-800 dark:bg-slate-950 dark:text-slate-300">
+        {text}
+      </pre>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import { STRUCTURED_PARSERS, detectFormat } from './detect.ts';
+import { findIssue } from './issues.ts';
 import { isContinuationLine, parsePlainLine } from './plain.ts';
-import type { LogEntry, LogFormat, ParseResult } from './types.ts';
+import type { LogEntry, LogFormat, ParsedLine, ParseResult } from './types.ts';
 
 export interface ParseOptions {
   /** Skip detection and parse as this format. */
@@ -35,6 +36,9 @@ export function parseLog(text: string, options: ParseOptions = {}): ParseResult 
     entries.push(createEntry(entries.length, index, 'plain', line, parsePlainLine(line)));
   });
 
+  // After continuation lines are attached, so the checks see each entry whole.
+  for (const entry of entries) entry.issue = findIssue(entry, format);
+
   return { format, entries, lineCount: lines.length };
 }
 
@@ -43,7 +47,16 @@ function createEntry(
   index: number,
   format: LogFormat,
   raw: string,
-  parsed: Omit<LogEntry, 'id' | 'line' | 'format' | 'raw' | 'continuation'>,
+  parsed: ParsedLine,
 ): LogEntry {
-  return { id, line: index + 1, format, raw, continuation: [], ...parsed };
+  return {
+    id,
+    line: index + 1,
+    format,
+    raw,
+    continuation: [],
+    issue: null,
+    fixed: false,
+    ...parsed,
+  };
 }

@@ -14,12 +14,15 @@ const MESSAGE_KEYS = new Set(['msg', 'message']);
 
 /** Splits a logfmt line into key/value pairs. Bare keys become `"true"`. */
 export function tokenizeLogfmt(line: string): [string, string][] {
-  return tokenize(line).map(({ key, value }) => [key, value]);
+  return tokenize(line).tokens.map(({ key, value }) => [key, value]);
 }
 
 /** Parses a logfmt line such as `level=info msg="user signed in" user=42`. */
 export function parseLogfmtLine(line: string): ParsedLine | null {
-  const tokens = tokenize(line);
+  const { tokens, unterminated } = tokenize(line);
+  // A quote that never closes swallows the rest of the line. Don't guess: report it instead
+  // (see issues.ts), so the person decides whether to close it.
+  if (unterminated) return null;
   const pairs = tokens.filter((token) => !token.bare);
 
   // Prose like "Setting x=1 because..." contains an equals sign but isn't logfmt.
@@ -49,8 +52,9 @@ export function parseLogfmtLine(line: string): ParsedLine | null {
   return { timestamp, level, message, fields };
 }
 
-function tokenize(line: string): Token[] {
+function tokenize(line: string): { tokens: Token[]; unterminated: boolean } {
   const tokens: Token[] = [];
+  let unterminated = false;
   let i = 0;
 
   while (i < line.length) {
@@ -70,6 +74,7 @@ function tokenize(line: string): Token[] {
     if (line[i] === '"') {
       const [value, end] = readQuoted(line, i + 1);
       tokens.push({ key, value, bare: false });
+      if (end > line.length) unterminated = true;
       i = end;
     } else {
       const valueStart = i;
@@ -78,10 +83,11 @@ function tokenize(line: string): Token[] {
     }
   }
 
-  return tokens.filter((token) => token.key !== '');
+  return { tokens: tokens.filter((token) => token.key !== ''), unterminated };
 }
 
-/** Reads a quoted value starting just after the opening quote. Returns the value and the index after it. */
+/** Reads a quoted value starting just after the opening quote. Returns the value and the index after it
+ * (past the end of the line when the quote never closes). */
 function readQuoted(line: string, start: number): [string, number] {
   let value = '';
   let i = start;

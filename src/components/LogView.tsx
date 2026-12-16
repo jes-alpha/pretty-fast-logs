@@ -12,13 +12,21 @@ const MAX_TIMESTAMP_WIDTH = 32;
 interface LogViewProps {
   entries: readonly LogEntry[];
   mode: ViewMode;
+  /** The parse these entries come from: expanded rows reset when it changes. */
+  source: object;
 }
 
 /** A virtualized list, so 100k entries scroll as smoothly as 10. */
-export function LogView({ entries, mode }: LogViewProps) {
+export function LogView({ entries, mode, source }: LogViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Keyed by entry object, not id: ids restart at 0 on every parse, objects don't survive one.
-  const [expanded, setExpanded] = useState<ReadonlySet<LogEntry>>(() => new Set());
+  // Keyed by id, so a row stays open when its fix is applied (which swaps the entry object).
+  // Ids restart on every parse, so the set resets with the source.
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  const [expandedFor, setExpandedFor] = useState(source);
+  if (expandedFor !== source) {
+    setExpandedFor(source);
+    setExpanded(new Set());
+  }
 
   const timestampWidth = useMemo(() => {
     let widest = 0;
@@ -44,7 +52,7 @@ export function LogView({ entries, mode }: LogViewProps) {
   const toggle = useCallback((entry: LogEntry) => {
     setExpanded((current) => {
       const next = new Set(current);
-      if (!next.delete(entry)) next.add(entry);
+      if (!next.delete(entry.id)) next.add(entry.id);
       return next;
     });
   }, []);
@@ -82,7 +90,7 @@ export function LogView({ entries, mode }: LogViewProps) {
               ) : (
                 <LogRow
                   entry={entry}
-                  expanded={expanded.has(entry)}
+                  expanded={expanded.has(entry.id)}
                   onToggle={toggle}
                   timestampWidth={timestampWidth}
                   lineNumberWidth={lineNumberWidth}

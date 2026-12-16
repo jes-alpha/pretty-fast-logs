@@ -25,6 +25,8 @@ export function toJson(entries: readonly LogEntry[]): string {
     message: entry.message,
     fields: entry.fields,
     ...(entry.continuation.length > 0 && { continuation: entry.continuation }),
+    // Say when a line was changed, so an export is never mistaken for the original log.
+    ...(entry.fixed && entry.issue?.fix && { fixed: entry.issue.fix.changes }),
   }));
   return `${JSON.stringify(rows, null, 2)}\n`;
 }
