@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Broken lines are flagged, never fixed silently. Each flagged line says what is wrong and,
+  when a safe fix exists, lists the exact changes behind a **Fix this line** button. Fixed lines
+  stay marked, can be compared with the original and undone.
+- **Auto-fix** toggle (off by default) applies every safe fix at once; each line still says
+  "Auto-fixed".
+- "N lines need a look" button filters the view to flagged lines; compact rows show an
+  "Issue" or "Fixed" label.
+- JSON repair: missing or unbalanced quotes, trailing commas, single quotes, bare keys,
+  missing commas, Python `True/False/None`, invalid escapes and cut-off braces.
+- Checks for every format: broken JSON inside messages, unclosed logfmt quotes, cut-off access
+  log lines and user agents, invalid syslog priorities, terminal colour codes, cut-off Spring
+  Boot headers and stack traces with no log line above them.
+- JSON export lists the changes made to fixed lines.
+- An issue bar with the counts ("7 lines need a look, 5 fixable"), **Only these**, **Next**
+  (jumps to the next flagged line and outlines it), **Fix all** and **Undo all**.
+- Compare highlights exactly which characters a fix removed and added.
+- **Copy fixed text** on every fixed entry.
+- The Auto-fix setting is remembered on this device (settings only, never log data).
+- JSON objects written over several lines (pretty-printed logs) are read as one entry.
+- A fixed line's note can be dismissed, keeping only the Fixed pill in the card header,
+  which brings the note back when clicked.
+
+### Changed
+
+- logfmt lines with a quote that never closes are no longer parsed by guessing where the value
+  ends; they are flagged with a fix instead.
+
 ## [1.0.1] - 2026-12-15
 
 ### Fixed

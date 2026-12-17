@@ -55,4 +55,8 @@ describe('parseLogfmtLine', () => {
     expect(parseLogfmtLine('a=1')).toBeNull();
     expect(parseLogfmtLine('a=1 b=2')).not.toBeNull();
   });
+
+  it('refuses a line whose quote never closes, instead of guessing where it ends', () => {
+    expect(parseLogfmtLine('level=warn msg="disk almost full user=2')).toBeNull();
+  });
 });

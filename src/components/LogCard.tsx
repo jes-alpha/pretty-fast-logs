@@ -3,6 +3,7 @@ import { detectHttpRequest } from '../lib/httpRequest.ts';
 import type { LogEntry } from '../parsing/index.ts';
 import { EntryBody, RawText } from './EntryDetails.tsx';
 import { ClockIcon } from './icons.tsx';
+import { CardIssueChip, IssueNotice } from './IssueNotice.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
 import { MessageText } from './MessageText.tsx';
 import { SourceChips } from './SourceChips.tsx';
@@ -41,6 +42,7 @@ export function LogCard({ entry }: { entry: LogEntry }) {
             {entry.timestamp}
           </span>
         )}
+        <CardIssueChip entry={entry} />
         <SourceChips fields={entry.fields} />
         <span className="ml-auto flex items-center gap-2 text-slate-500">
           <button
@@ -57,6 +59,7 @@ export function LogCard({ entry }: { entry: LogEntry }) {
         </span>
       </header>
       <div className="space-y-2 px-3 py-2">
+        <IssueNotice entry={entry} dismissible />
         <div
           className={condensed ? 'truncate' : 'break-words whitespace-pre-wrap'}
           title={condensed ? entry.message : undefined}

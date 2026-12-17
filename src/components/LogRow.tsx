@@ -3,6 +3,7 @@ import { EntryDetails } from './EntryDetails.tsx';
 import { useEntryDisplay } from './entryDisplay.ts';
 import { Highlight } from './Highlight.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
+import { IssueChip } from './IssueNotice.tsx';
 import { LEVEL_ROW_CLASSES } from './levelStyles.ts';
 
 interface LogRowProps {
@@ -56,6 +57,7 @@ export function LogRow({
         <span className="shrink-0 pt-0.5">
           <LevelBadge level={entry.level} />
         </span>
+        {entry.issue && <IssueChip fixed={entry.fixed} />}
         <span
           className={`min-w-0 flex-1 ${expanded ? 'break-words whitespace-pre-wrap' : 'truncate'}`}
         >

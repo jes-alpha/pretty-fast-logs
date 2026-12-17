@@ -6,6 +6,7 @@ import { CopyButton } from './CopyButton.tsx';
 import { useEntryDisplay } from './entryDisplay.ts';
 import { FieldList } from './FieldList.tsx';
 import { HttpRequestView } from './HttpRequestView.tsx';
+import { IssueNotice } from './IssueNotice.tsx';
 import { MessageText } from './MessageText.tsx';
 import { StackTrace } from './StackTrace.tsx';
 
@@ -49,6 +50,7 @@ export function EntryDetails({ entry }: { entry: LogEntry }) {
 
   return (
     <div className="space-y-3 border-t border-slate-200 bg-slate-50 px-3 py-3 pl-14 dark:border-slate-800 dark:bg-slate-900/60">
+      <IssueNotice entry={entry} />
       {showMessage && (
         <div className="break-words whitespace-pre-wrap">
           <MessageText text={entry.message} />

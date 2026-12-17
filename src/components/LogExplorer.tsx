@@ -7,13 +7,16 @@ import {
   type LevelKey,
   type SearchOptions,
 } from '../lib/filter.ts';
+import { countIssues, resolveFixes } from '../lib/fixes.ts';
 import { issueUrl } from '../lib/issueLinks.ts';
+import { readAutoFix, storeAutoFix } from '../lib/settings.ts';
 import type { ParseResult } from '../parsing/index.ts';
 import { EntryDisplayContext, type EntryDisplay } from './entryDisplay.ts';
 import { ExportMenu } from './ExportMenu.tsx';
 import { formatLabel } from './formatLabels.ts';
+import { IssueBar } from './IssueBar.tsx';
 import { LevelFilter } from './LevelFilter.tsx';
-import { LogView, type ViewMode } from './LogView.tsx';
+import { LogView, type ScrollRequest, type ViewMode } from './LogView.tsx';
 import { SearchBox } from './SearchBox.tsx';
 
 const EMPTY_SEARCH: SearchOptions = { query: '', regex: false, caseSensitive: false };
@@ -37,19 +40,74 @@ export function LogExplorer({ result }: { result: ParseResult }) {
   }
   const [prettyJson, setPrettyJson] = useState(true);
 
+  // Fixes are opt-in: per line, all at once, or for every log with auto-fix (remembered).
+  // Per-line choices belong to one parse.
+  const [autoFix, setAutoFix] = useState(readAutoFix);
+  const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [fixChoices, setFixChoices] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  const [hiddenNotes, setHiddenNotes] = useState<ReadonlySet<number>>(() => new Set());
+  const [choicesFor, setChoicesFor] = useState(result);
+  if (choicesFor !== result) {
+    setChoicesFor(result);
+    setFixChoices(new Map());
+    setHiddenNotes(new Set());
+    setScrollRequest(null);
+  }
+  const setFixed = useCallback((id: number, fixed: boolean) => {
+    setFixChoices((current) => new Map(current).set(id, fixed));
+    // A new fix decision brings its note back.
+    setHiddenNotes((current) => withToggled(current, id, false));
+  }, []);
+  const toggleNote = useCallback((id: number) => {
+    setHiddenNotes((current) => withToggled(current, id, !current.has(id)));
+  }, []);
+  const toggleAutoFix = () => {
+    // Switching auto-fix is a fresh decision for every line, so earlier per-line choices go.
+    storeAutoFix(!autoFix);
+    setAutoFix(!autoFix);
+    setFixChoices(new Map());
+  };
+  const setAllFixed = (fixed: boolean) => {
+    const choices = new Map<number, boolean>();
+    for (const entry of result.entries) if (entry.issue?.fix) choices.set(entry.id, fixed);
+    setFixChoices(choices);
+  };
+
+  const entries = useMemo(
+    () => resolveFixes(result.entries, autoFix, fixChoices),
+    [result.entries, autoFix, fixChoices],
+  );
+  const issueCounts = useMemo(() => countIssues(result.entries), [result.entries]);
+  const showOnlyIssues = onlyIssues && issueCounts.flagged > 0;
+
   // Typing stays responsive on large logs: filtering catches up a moment later.
   const deferredSearch = useDeferredValue(search);
   const searchPattern = useMemo(() => buildSearchPattern(deferredSearch), [deferredSearch]);
   const pattern = searchPattern.ok ? searchPattern.pattern : null;
 
-  const counts = useMemo(() => countLevels(result.entries), [result.entries]);
-  const visible = useMemo(
-    () => filterEntries(result.entries, levels, pattern),
-    [result.entries, levels, pattern],
-  );
+  const counts = useMemo(() => countLevels(entries), [entries]);
+  const visible = useMemo(() => {
+    const matching = filterEntries(entries, levels, pattern);
+    return showOnlyIssues ? matching.filter((entry) => entry.issue) : matching;
+  }, [entries, levels, pattern, showOnlyIssues]);
+  const fixedCount = useMemo(() => entries.filter((entry) => entry.fixed).length, [entries]);
+
+  // "Next" walks the flagged lines in the current view, wrapping at the end.
+  // Positions are worked out from ids on every render, so filters and searches never leave a
+  // stale position behind.
+  const flagged = useMemo(() => visible.filter((entry) => entry.issue), [visible]);
+  const current = scrollRequest ? flagged.findIndex((entry) => entry.id === scrollRequest.id) : -1;
+  const goToNextIssue = () => {
+    const at = scrollRequest ? visible.findIndex((entry) => entry.id === scrollRequest.id) : -1;
+    const next = flagged.find((entry) => visible.indexOf(entry) > at) ?? flagged[0];
+    if (next) setScrollRequest({ id: next.id, seq: (scrollRequest?.seq ?? 0) + 1 });
+  };
+  const currentEntry = flagged[current];
+
   const display = useMemo<EntryDisplay>(
-    () => ({ highlight: pattern, prettyJson }),
-    [pattern, prettyJson],
+    () => ({ highlight: pattern, prettyJson, autoFix, setFixed, hiddenNotes, toggleNote }),
+    [pattern, prettyJson, autoFix, setFixed, hiddenNotes, toggleNote],
   );
 
   const toggleLevel = useCallback((level: LevelKey) => {
@@ -118,12 +176,49 @@ export function LogExplorer({ result }: { result: ParseResult }) {
           />
           <LevelFilter counts={counts} enabled={levels} onToggle={toggleLevel} />
         </div>
+        {issueCounts.flagged > 0 && (
+          <IssueBar
+            flagged={issueCounts.flagged}
+            fixable={issueCounts.fixable}
+            fixed={fixedCount}
+            onlyIssues={showOnlyIssues}
+            onToggleOnlyIssues={() => {
+              setOnlyIssues((value) => !value);
+              setScrollRequest(null);
+            }}
+            position={
+              currentEntry
+                ? {
+                    line: currentEntry.line,
+                    label: `${String(current + 1)} of ${String(flagged.length)}`,
+                  }
+                : null
+            }
+            onNext={goToNextIssue}
+            onFixAll={() => {
+              setAllFixed(true);
+            }}
+            onUndoAll={() => {
+              setAllFixed(false);
+            }}
+            autoFix={autoFix}
+            onToggleAutoFix={toggleAutoFix}
+          />
+        )}
       </div>
       <EntryDisplayContext value={display}>
-        <LogView entries={visible} mode={mode} />
+        <LogView entries={visible} mode={mode} source={result} scrollRequest={scrollRequest} />
       </EntryDisplayContext>
     </section>
   );
+}
+
+function withToggled(set: ReadonlySet<number>, id: number, present: boolean): ReadonlySet<number> {
+  if (set.has(id) === present) return set;
+  const next = new Set(set);
+  if (present) next.add(id);
+  else next.delete(id);
+  return next;
 }
 
 function defaultMode(result: ParseResult): ViewMode {
