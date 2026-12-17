@@ -159,12 +159,13 @@ export function LogExplorer({ result }: { result: ParseResult }) {
                 type="button"
                 role="switch"
                 aria-checked={autoFix}
+                aria-label="Auto-fix"
                 onClick={toggleAutoFix}
                 title="Apply the safe fixes to every flagged line. Fixed lines stay marked, and each can be undone."
                 className={`rounded border px-2 py-0.5 text-xs ${
                   autoFix
                     ? 'border-sky-500 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'
-                    : 'border-slate-300 text-slate-500 dark:border-slate-700'
+                    : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400'
                 }`}
               >
                 Auto-fix {autoFix ? 'on' : 'off'}

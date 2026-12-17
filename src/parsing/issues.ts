@@ -8,8 +8,11 @@ import type { LineFix, LineIssue, LogEntry, LogFormat, ParsedLine } from './type
 
 // eslint-disable-next-line no-control-regex -- matching terminal escape codes is the point
 const ANSI_CODE = /\u001b\[[\d;?]*[A-Za-z]/g;
-// "{" followed by a quoted key, or a bare key and a colon: JSON-ish, not "{}" or "{userId=7}".
-const JSON_START = /\{\s*(?:["']|[A-Za-z_$][\w$]*["']?\s*:)/g;
+// "{" followed by a double-quoted key: something that meant to be JSON. Node's util.inspect,
+// Python dicts and Go structs ({ id: 7 }, {'id': 7}, {ID:7}) are normal output, not broken JSON.
+const JSON_START = /\{\s*"/g;
+// Re-reading from every "{" could get slow on pathological messages.
+const MAX_JSON_ATTEMPTS = 20;
 const ACCESS_START = /^\S+ \S+ \S+ \[[^\]]+\] "/;
 const SYSLOG_PRIORITY = /^<(\d+)>/;
 const SPRING_HEADER_START = /^\d+\s+---\s+\[/;
@@ -95,7 +98,7 @@ function formatIssue(entry: LogEntry, line: string, detected: LogFormat): LineIs
 }
 
 function brokenJsonLine(entry: LogEntry, line: string): LineIssue | null {
-  if (!line.trim().startsWith('{')) return null;
+  if (!line.trim().startsWith('{') || isValidJson(line)) return null;
 
   const repair = repairJson(line);
   const parsed = repair && parseJsonLine(repair.text);
@@ -159,12 +162,15 @@ function embeddedJsonIssue(entry: LogEntry): LineIssue | null {
   const message = entry.message;
   if (!message.includes('{') || message.length > MAX_MESSAGE_SCAN) return null;
 
-  const changes: string[] = [];
+  const changes = new Set<string>();
+  const replacements: [original: string, repaired: string][] = [];
   let fixed = '';
   let copiedUpTo = 0;
+  let attempts = 0;
 
   JSON_START.lastIndex = 0;
   for (let match = JSON_START.exec(message); match; match = JSON_START.exec(message)) {
+    if (++attempts > MAX_JSON_ATTEMPTS) break;
     const start = match.index;
     const result = repairJsonPrefix(message.slice(start));
     if (!result) continue;
@@ -172,14 +178,23 @@ function embeddedJsonIssue(entry: LogEntry): LineIssue | null {
     const end = start + result.length;
     if (result.repair.changes.length > 0) {
       fixed += message.slice(copiedUpTo, start) + result.repair.text;
+      replacements.push([message.slice(start, end), result.repair.text]);
       copiedUpTo = end;
-      changes.push(...result.repair.changes);
+      for (const change of result.repair.changes) changes.add(change);
     }
     JSON_START.lastIndex = end;
   }
-  if (changes.length === 0) return null;
+  if (changes.size === 0) return null;
+  changes.add('Rewrote the repaired JSON in compact form');
 
   fixed += message.slice(copiedUpTo);
+  // The whole line with the same replacements, so "Compare with original" lines up.
+  let fixedLine = firstLine(entry.raw);
+  for (const [original, repaired] of replacements) {
+    fixedLine = fixedLine.replace(original, () => repaired);
+  }
+  // In a JSON line the message is escaped inside the raw text; fall back to the message itself.
+  if (fixedLine === firstLine(entry.raw)) fixedLine = fixed;
   const parsed: ParsedLine = {
     timestamp: entry.timestamp,
     level: entry.level,
@@ -190,7 +205,7 @@ function embeddedJsonIssue(entry: LogEntry): LineIssue | null {
     kind: 'embedded-json',
     title: 'Broken JSON in the message',
     note: null,
-    fix: fixFrom(changes, fixed, entry.format, parsed, entry),
+    fix: fixFrom([...changes], fixedLine, entry.format, parsed, entry),
   };
 }
 
@@ -223,7 +238,17 @@ function fixFrom(
   parsed: ParsedLine,
   entry: LogEntry,
 ): LineFix {
-  return { changes, text, format, parsed, continuation: entry.continuation };
+  const fullText = [text, ...entry.continuation].join('\n');
+  return { changes, text: fullText, format, parsed, continuation: entry.continuation };
+}
+
+function isValidJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function parseAs(line: string, detected: LogFormat): { format: LogFormat; parsed: ParsedLine } {

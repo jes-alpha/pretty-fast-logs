@@ -1,4 +1,4 @@
-import { parseLog } from '../parsing/index.ts';
+import { applyFix, parseLog } from '../parsing/index.ts';
 import { toCsv, toJson, toText } from './export.ts';
 
 const entries = parseLog(
@@ -40,12 +40,23 @@ describe('toJson', () => {
 describe('toCsv', () => {
   it('writes a header and quotes cells that need it', () => {
     const lines = toCsv(entries).split('\r\n');
-    expect(lines[0]).toBe('line,timestamp,level,message,fields,continuation');
-    expect(lines[1]).toBe('1,2026-03-01T10:15:00Z,error,"failed, again","{""code"":""E42""}",');
+    expect(lines[0]).toBe('line,timestamp,level,message,fields,continuation,fixed');
+    expect(lines[1]).toBe('1,2026-03-01T10:15:00Z,error,"failed, again","{""code"":""E42""}",,');
   });
 
   it('stops spreadsheets from running values as formulas', () => {
-    expect(toCsv(entries).split('\r\n')[2]).toBe("2,2026-03-01T10:15:01Z,info,'=SUM(A1),,");
+    expect(toCsv(entries).split('\r\n')[2]).toBe("2,2026-03-01T10:15:01Z,info,'=SUM(A1),,,");
+  });
+});
+
+describe('fixed lines', () => {
+  it('are marked in every export format', () => {
+    const [entry] = parseLog('{"a":1}\n{"a":2}\n{"level":"info","msg":"x",}').entries.slice(2);
+    if (!entry) throw new Error('no entry');
+    const fixed = applyFix(entry);
+    expect(toCsv([fixed])).toContain('Removed 1 trailing comma');
+    expect(toText([fixed])).toContain('[fixed: Removed 1 trailing comma]');
+    expect(toJson([fixed])).toContain('"fixed"');
   });
 });
 

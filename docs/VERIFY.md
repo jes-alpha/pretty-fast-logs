@@ -135,7 +135,7 @@ Paste this JSON log (Jes's example is line 3):
 - [ ] **Auto-fix** is off by default. Turning it on fixes both lines and each says "Auto-fixed".
 - [ ] Compact view shows "Issue" or "Fixed" in words on those rows.
 - [ ] Other formats: a logfmt line with an unclosed quote, an access log line with a cut-off user
-      agent, a line with terminal colour codes and a message with `{'id': 7,}` each get a fix; a
+      agent, a line with terminal colour codes and a message with `{"id": 7,}` each get a fix; a
       syslog line with `<999>` and a cut-off Spring Boot header get a reason and no fix.
 - [ ] Automated: `e2e/fixes.spec.ts`, `src/parsing/repairJson.test.ts`, `src/parsing/issues.test.ts`.
 - Screenshots: `docs/screenshots/json-fix-midnight.png`, `docs/screenshots/json-fix-light.png`.

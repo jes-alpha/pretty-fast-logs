@@ -31,7 +31,7 @@ export function toJson(entries: readonly LogEntry[]): string {
   return `${JSON.stringify(rows, null, 2)}\n`;
 }
 
-const CSV_COLUMNS = ['line', 'timestamp', 'level', 'message', 'fields', 'continuation'];
+const CSV_COLUMNS = ['line', 'timestamp', 'level', 'message', 'fields', 'continuation', 'fixed'];
 
 export function toCsv(entries: readonly LogEntry[]): string {
   const rows = entries.map((entry) =>
@@ -42,6 +42,7 @@ export function toCsv(entries: readonly LogEntry[]): string {
       entry.message,
       Object.keys(entry.fields).length > 0 ? JSON.stringify(entry.fields) : '',
       entry.continuation.join('\n'),
+      fixNote(entry),
     ]
       .map(csvCell)
       .join(','),
@@ -57,10 +58,16 @@ export function toText(entries: readonly LogEntry[]): string {
       const head = [entry.timestamp, entry.level?.toUpperCase().padEnd(5), entry.message, ...fields]
         .filter((part) => part !== null && part !== undefined && part !== '')
         .join(' ');
-      return [head, ...entry.continuation].join('\n');
+      const fixed = fixNote(entry);
+      return [fixed ? `${head} [fixed: ${fixed}]` : head, ...entry.continuation].join('\n');
     })
     .join('\n')
     .concat('\n');
+}
+
+/** The changes behind a fixed line, so an export never passes for the original log. */
+function fixNote(entry: LogEntry): string {
+  return entry.fixed && entry.issue?.fix ? entry.issue.fix.changes.join('; ') : '';
 }
 
 /** Quotes a CSV cell when needed, and defuses values a spreadsheet would run as a formula. */

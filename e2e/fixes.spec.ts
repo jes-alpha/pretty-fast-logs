@@ -19,7 +19,7 @@ test('a broken JSON line is flagged, not fixed, until asked', async ({ page }) =
   await pasteLog(page, jsonLog);
   const parsed = parsedEntries(page);
   await expect(parsed.getByRole('button', { name: '2 lines need a look' })).toBeVisible();
-  await expect(parsed.getByRole('switch', { name: 'Auto-fix off' })).toHaveAttribute(
+  await expect(parsed.getByRole('switch', { name: 'Auto-fix' })).toHaveAttribute(
     'aria-checked',
     'false',
   );

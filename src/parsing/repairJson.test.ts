@@ -90,6 +90,28 @@ describe('repairJson', () => {
     expect(result?.changes).toEqual(['Fixed 1 invalid escape']);
   });
 
+  it('refuses to round long numeric ids', () => {
+    expect(repairJson('{"id":12345678901234567890,}')).toBeNull();
+  });
+
+  it('keeps a "__proto__" key as data', () => {
+    expect(repairJson('{"__proto__":1,}')?.text).toBe('{"__proto__":1}');
+  });
+
+  it('says when a key appears twice', () => {
+    expect(repairJson('{"a":1,"a":2,}')?.changes).toContain(
+      'Key "a" appears more than once: kept the last value',
+    );
+  });
+
+  it('drops a lone backslash at a cut-off end', () => {
+    expect(repairJson('{"path":"C:\\')?.value).toEqual({ path: 'C:' });
+  });
+
+  it('treats bare words like toString as strings', () => {
+    expect(repairJson('{a: toString}')?.value).toEqual({ a: 'toString' });
+  });
+
   it('returns the repaired text as valid JSON', () => {
     const result = repairJson("{a: 'x',}");
     expect(result?.text).toBe('{"a":"x"}');

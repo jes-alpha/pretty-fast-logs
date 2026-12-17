@@ -3,7 +3,7 @@ import { EntryDetails } from './EntryDetails.tsx';
 import { useEntryDisplay } from './entryDisplay.ts';
 import { Highlight } from './Highlight.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
-import { WarningIcon, WrenchIcon } from './icons.tsx';
+import { IssueChip } from './IssueNotice.tsx';
 import { LEVEL_ROW_CLASSES } from './levelStyles.ts';
 
 interface LogRowProps {
@@ -80,20 +80,5 @@ export function LogRow({
       </button>
       {expanded && <EntryDetails entry={entry} />}
     </div>
-  );
-}
-
-/** Marks rows with a problem or a fix, in words as well as colour. */
-function IssueChip({ fixed }: { fixed: boolean }) {
-  return fixed ? (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-300 px-1 font-sans text-[11px] leading-5 text-sky-800 dark:border-sky-800 dark:text-sky-300">
-      <WrenchIcon className="size-3" />
-      Fixed
-    </span>
-  ) : (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 px-1 font-sans text-[11px] leading-5 text-amber-800 dark:border-amber-800 dark:text-amber-300">
-      <WarningIcon className="size-3" />
-      Issue
-    </span>
   );
 }

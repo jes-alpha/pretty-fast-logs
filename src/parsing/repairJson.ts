@@ -17,6 +17,8 @@ export interface JsonRepair {
 
 /** Lines longer than this aren't worth repairing character by character. */
 const MAX_REPAIR_LENGTH = 200_000;
+// Deeper than this is not a log line; stop before the call stack runs out.
+const MAX_DEPTH = 200;
 
 const IDENTIFIER = /[A-Za-z_$@][\w$@.-]*/y;
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
@@ -38,6 +40,8 @@ interface Notes {
   missingCommas: number;
   trailingCommas: number;
   numbers: number;
+  duplicateKeys: string[];
+  trailingBackslash: boolean;
   controlCharacters: number;
   badEscapes: number;
   unterminatedString: boolean;
@@ -76,9 +80,9 @@ function readRepair(
   let value: unknown;
   try {
     value = reader.readValue();
-  } catch (error) {
-    if (error instanceof Unrepairable) return null;
-    throw error;
+  } catch {
+    // Unrepairable, or anything unexpected: no fix is always a safe answer.
+    return null;
   }
   return isNonEmptyObject(value) ? { value, notes: reader.notes, length: reader.index } : null;
 }
@@ -89,6 +93,7 @@ function toRepair(value: Record<string, unknown>, notes: Notes): JsonRepair {
 
 class Reader {
   index = 0;
+  private depth = 0;
   readonly notes: Notes = {
     openingKeyQuotes: [],
     closingKeyQuotes: [],
@@ -99,6 +104,8 @@ class Reader {
     missingCommas: 0,
     trailingCommas: 0,
     numbers: 0,
+    duplicateKeys: [],
+    trailingBackslash: false,
     controlCharacters: 0,
     badEscapes: 0,
     unterminatedString: false,
@@ -113,20 +120,27 @@ class Reader {
   readValue(): unknown {
     this.skipSpace();
     const char = this.text[this.index];
-    if (char === '{') return this.readObject();
-    if (char === '[') return this.readArray();
+    if (char === '{' || char === '[') {
+      if (++this.depth > MAX_DEPTH) throw new Unrepairable();
+      const value = char === '{' ? this.readObject() : this.readArray();
+      this.depth--;
+      return value;
+    }
     if (char === '"' || char === "'") return this.readString();
 
     const number = this.match(NUMBER);
     if (number !== null) {
+      const value = Number(number);
+      // Long ids would come back rounded (12345678901234567890 → …7000): refuse, don't change data.
+      if (Number.isInteger(value) && !Number.isSafeInteger(value)) throw new Unrepairable();
       if (!STRICT_NUMBER.test(number)) this.notes.numbers++;
-      return Number(number);
+      return value;
     }
 
     const word = this.match(IDENTIFIER);
     if (word === null) throw new Unrepairable();
-    if (word in JSON_LITERALS) return JSON_LITERALS[word];
-    if (word in PYTHON_LITERALS) {
+    if (Object.hasOwn(JSON_LITERALS, word)) return JSON_LITERALS[word];
+    if (Object.hasOwn(PYTHON_LITERALS, word)) {
       this.notes.pythonLiterals++;
       return PYTHON_LITERALS[word];
     }
@@ -161,7 +175,15 @@ class Reader {
         this.notes.missingBraces++;
         return object;
       }
-      object[key] = this.readValue();
+      const value = this.readValue();
+      if (Object.hasOwn(object, key)) this.notes.duplicateKeys.push(key);
+      // defineProperty, so a "__proto__" key is kept as data instead of changing the prototype.
+      Object.defineProperty(object, key, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
 
       if (!this.readSeparator('}')) {
         this.notes.missingBraces++;
@@ -278,8 +300,14 @@ class Reader {
     let body = '';
     while (!this.atEnd() && this.peek() !== quote) {
       const char = this.peek();
-      if (char === '\\' && this.index + 1 < this.text.length) {
-        body += this.readEscape(quote);
+      if (char === '\\') {
+        if (this.index + 1 < this.text.length) {
+          body += this.readEscape(quote);
+        } else {
+          // The line was cut off right after a backslash: drop it.
+          this.notes.trailingBackslash = true;
+          this.index++;
+        }
         continue;
       }
       if (char === '"') {
@@ -367,7 +395,13 @@ function describe(notes: Notes): string[] {
   if (notes.trailingCommas > 0) {
     changes.push(`Removed ${plural(notes.trailingCommas, 'trailing comma')}`);
   }
-  if (notes.numbers > 0) changes.push(`Fixed ${plural(notes.numbers, 'number')} JSON can't read`);
+  if (notes.numbers > 0) {
+    changes.push(`Fixed ${plural(notes.numbers, 'number')} that weren't valid JSON`);
+  }
+  for (const key of new Set(notes.duplicateKeys)) {
+    changes.push(`Key "${key}" appears more than once: kept the last value`);
+  }
+  if (notes.trailingBackslash) changes.push('Dropped a lone backslash at the cut-off end');
   if (notes.controlCharacters > 0) changes.push('Escaped control characters inside strings');
   if (notes.badEscapes > 0) changes.push(`Fixed ${plural(notes.badEscapes, 'invalid escape')}`);
   if (notes.unterminatedString) changes.push('Closed an unterminated string');

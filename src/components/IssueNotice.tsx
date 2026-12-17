@@ -117,8 +117,8 @@ function ChangeList({ label, changes }: { label: string; changes: readonly strin
     <div>
       <span className="font-medium">{label}:</span>
       <ul className="list-disc pl-5">
-        {changes.map((change) => (
-          <li key={change}>{change}</li>
+        {changes.map((change, index) => (
+          <li key={index}>{change}</li>
         ))}
       </ul>
     </div>
@@ -133,5 +133,20 @@ function Snippet({ label, text }: { label: string; text: string }) {
         {text}
       </pre>
     </div>
+  );
+}
+
+/** Marks rows with a problem or a fix, in words as well as colour. */
+export function IssueChip({ fixed }: { fixed: boolean }) {
+  return fixed ? (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-300 px-1 font-sans text-[11px] leading-5 text-sky-800 dark:border-sky-800 dark:text-sky-300">
+      <WrenchIcon className="size-3" />
+      Fixed
+    </span>
+  ) : (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 px-1 font-sans text-[11px] leading-5 text-amber-800 dark:border-amber-800 dark:text-amber-300">
+      <WarningIcon className="size-3" />
+      Issue
+    </span>
   );
 }

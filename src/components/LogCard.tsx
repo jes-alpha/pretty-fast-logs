@@ -3,7 +3,7 @@ import { detectHttpRequest } from '../lib/httpRequest.ts';
 import type { LogEntry } from '../parsing/index.ts';
 import { EntryBody, RawText } from './EntryDetails.tsx';
 import { ClockIcon } from './icons.tsx';
-import { IssueNotice } from './IssueNotice.tsx';
+import { IssueChip, IssueNotice } from './IssueNotice.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
 import { MessageText } from './MessageText.tsx';
 import { SourceChips } from './SourceChips.tsx';
@@ -42,6 +42,7 @@ export function LogCard({ entry }: { entry: LogEntry }) {
             {entry.timestamp}
           </span>
         )}
+        {entry.issue && <IssueChip fixed={entry.fixed} />}
         <SourceChips fields={entry.fields} />
         <span className="ml-auto flex items-center gap-2 text-slate-500">
           <button

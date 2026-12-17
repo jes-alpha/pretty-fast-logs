@@ -101,14 +101,41 @@ describe('findIssue', () => {
 
   it('offers to repair broken JSON inside a message', () => {
     const entry = entryAt(
-      "2026-03-01 10:15:04 INFO Saved order {'id': 7, 'total': 12.5,} for user",
+      '2026-03-01 10:15:04 INFO Saved order {"id": 7, "total": 12.5,} for user',
     );
     expect(entry.issue?.title).toBe('Broken JSON in the message');
     expect(entry.issue?.fix?.changes).toEqual([
-      'Changed single quotes to double quotes (2 strings)',
       'Removed 1 trailing comma',
+      'Rewrote the repaired JSON in compact form',
     ]);
     expect(applyFix(entry).message).toBe('Saved order {"id":7,"total":12.5} for user');
+    expect(entry.issue?.fix?.text).toBe(
+      '2026-03-01 10:15:04 INFO Saved order {"id":7,"total":12.5} for user',
+    );
+  });
+
+  it('lists each kind of change once, even for several broken objects', () => {
+    const entry = entryAt('INFO got {"a": 1,} and {"b": 2,}');
+    expect(entry.issue?.fix?.changes).toEqual([
+      'Removed 1 trailing comma',
+      'Rewrote the repaired JSON in compact form',
+    ]);
+  });
+
+  it('does not flag Node, Python or Go object output in messages', () => {
+    expect(entryAt("INFO user { id: 7, name: 'bob' }").issue).toBeNull();
+    expect(entryAt("INFO user {'id': 7}").issue).toBeNull();
+    expect(entryAt('INFO user {ID:7 Name:bob}').issue).toBeNull();
+  });
+
+  it('does not flag an empty object line in a JSON log', () => {
+    expect(entryAt([GOOD_JSON, '{}', GOOD_JSON].join('\n'), 1).issue).toBeNull();
+  });
+
+  it('never throws on cut-off or hostile input', () => {
+    expect(() => parseLog(`${GOOD_JSON}\n{"path":"C:\\`)).not.toThrow();
+    expect(() => parseLog(`${GOOD_JSON}\n${'{"a":'.repeat(30_000)}`)).not.toThrow();
+    expect(() => parseLog(`INFO x {"path":"C:\\`)).not.toThrow();
   });
 
   it('ignores valid JSON and non-JSON braces in messages', () => {
