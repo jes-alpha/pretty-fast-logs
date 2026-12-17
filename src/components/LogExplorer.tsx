@@ -72,7 +72,6 @@ export function LogExplorer({ result }: { result: ParseResult }) {
     const choices = new Map<number, boolean>();
     for (const entry of result.entries) if (entry.issue?.fix) choices.set(entry.id, fixed);
     setFixChoices(choices);
-    setHiddenNotes(new Set());
   };
 
   const entries = useMemo(
@@ -95,16 +94,16 @@ export function LogExplorer({ result }: { result: ParseResult }) {
   const fixedCount = useMemo(() => entries.filter((entry) => entry.fixed).length, [entries]);
 
   // "Next" walks the flagged lines in the current view, wrapping at the end.
-  const flaggedIndexes = useMemo(
-    () => visible.flatMap((entry, index) => (entry.issue ? [index] : [])),
-    [visible],
-  );
-  const current = scrollRequest ? flaggedIndexes.indexOf(scrollRequest.index) : -1;
+  // Positions are worked out from ids on every render, so filters and searches never leave a
+  // stale position behind.
+  const flagged = useMemo(() => visible.filter((entry) => entry.issue), [visible]);
+  const current = scrollRequest ? flagged.findIndex((entry) => entry.id === scrollRequest.id) : -1;
   const goToNextIssue = () => {
-    const after = scrollRequest?.index ?? -1;
-    const next = flaggedIndexes.find((index) => index > after) ?? flaggedIndexes[0];
-    if (next !== undefined) setScrollRequest({ index: next, seq: (scrollRequest?.seq ?? 0) + 1 });
+    const at = scrollRequest ? visible.findIndex((entry) => entry.id === scrollRequest.id) : -1;
+    const next = flagged.find((entry) => visible.indexOf(entry) > at) ?? flagged[0];
+    if (next) setScrollRequest({ id: next.id, seq: (scrollRequest?.seq ?? 0) + 1 });
   };
+  const currentEntry = flagged[current];
 
   const display = useMemo<EntryDisplay>(
     () => ({ highlight: pattern, prettyJson, autoFix, setFixed, hiddenNotes, toggleNote }),
@@ -188,7 +187,12 @@ export function LogExplorer({ result }: { result: ParseResult }) {
               setScrollRequest(null);
             }}
             position={
-              current === -1 ? null : `${String(current + 1)} of ${String(flaggedIndexes.length)}`
+              currentEntry
+                ? {
+                    line: currentEntry.line,
+                    label: `${String(current + 1)} of ${String(flagged.length)}`,
+                  }
+                : null
             }
             onNext={goToNextIssue}
             onFixAll={() => {

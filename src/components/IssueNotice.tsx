@@ -117,7 +117,7 @@ function FixedNotice({
           >
             Undo fix
           </button>
-          <CopyButton text={fix.text} label="Copy fixed line" />
+          <CopyButton text={fix.text} label="Copy fixed text" />
           {dismissible && (
             <button
               type="button"
@@ -187,14 +187,14 @@ function Snippet({
           ) : label === 'Original' ? (
             <del
               key={index}
-              className="rounded-sm bg-red-200 text-red-950 decoration-2 dark:bg-red-900/70 dark:text-red-50"
+              className="rounded-sm bg-red-200 px-px outline outline-1 outline-red-600 dark:outline-red-400 text-red-950 decoration-2 dark:bg-red-900/70 dark:text-red-50"
             >
               {segment.text}
             </del>
           ) : (
             <ins
               key={index}
-              className="rounded-sm bg-green-200 text-green-950 decoration-2 underline-offset-2 dark:bg-green-900/70 dark:text-green-50"
+              className="rounded-sm bg-green-200 px-px outline outline-1 outline-green-600 dark:outline-green-400 text-green-950 decoration-2 underline-offset-2 dark:bg-green-900/70 dark:text-green-50"
             >
               {segment.text}
             </ins>

@@ -28,6 +28,28 @@ describe('groupRecords', () => {
     expect(groupRecords(['{', '  "a": 1'])).toHaveLength(2);
   });
 
+  it('never swallows unindented log lines between braces', () => {
+    const lines = [
+      '10:00:00 INFO start',
+      '{ dumping config',
+      '10:00:01 INFO a',
+      '10:00:02 ERROR b',
+      '10:00:03 INFO end of dump }',
+    ];
+    expect(groupRecords(lines)).toHaveLength(5);
+  });
+
+  it('does not join indented text that is not JSON', () => {
+    expect(groupRecords(['{ config', '  name = x', '}'])).toHaveLength(3);
+  });
+
+  it('stays fast on many cut-off JSON lines', () => {
+    const lines = Array.from({ length: 20_000 }, (_, i) => `{"a":{"b":${String(i)}`);
+    const started = performance.now();
+    expect(groupRecords(lines)).toHaveLength(20_000);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('does not join a broken single line that ends inside a string', () => {
     expect(groupRecords(['{"a":"x', '{"b":1}'])).toHaveLength(2);
   });

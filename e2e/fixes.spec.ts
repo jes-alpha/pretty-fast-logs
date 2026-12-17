@@ -87,9 +87,9 @@ test('the issue bar filters, jumps, and fixes or undoes everything', async ({ pa
   await bar.getByRole('button', { name: 'Only these' }).click();
 
   await bar.getByRole('button', { name: /Next line that needs a look/ }).click();
-  await expect(bar.getByText('1 of 2')).toBeVisible();
+  await expect(bar.getByRole('status')).toHaveText('Line 3, 1 of 2');
   await bar.getByRole('button', { name: /Next line that needs a look/ }).click();
-  await expect(bar.getByText('2 of 2')).toBeVisible();
+  await expect(bar.getByRole('status')).toHaveText('Line 4, 2 of 2');
 
   await bar.getByRole('button', { name: 'Fix all' }).click();
   await expect(bar.getByText('(2 fixed)')).toBeVisible();
@@ -112,7 +112,7 @@ test('compare highlights the added quote, and the fixed line can be copied', asy
   await expect(card.locator('ins')).toHaveText(['"']);
   await expect(card.locator('del')).toHaveCount(0);
 
-  await card.getByRole('button', { name: 'Copy fixed line' }).click();
+  await card.getByRole('button', { name: 'Copy fixed text' }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(',"status":200');
 });

@@ -6,9 +6,9 @@ import { LogRow } from './LogRow.tsx';
 
 export type ViewMode = 'cards' | 'compact';
 
-/** Ask the list to scroll an entry into view; `seq` makes repeated requests distinct. */
+/** Ask the list to scroll an entry (by id) into view; `seq` makes repeated requests distinct. */
 export interface ScrollRequest {
-  index: number;
+  id: number;
   seq: number;
 }
 
@@ -57,7 +57,11 @@ export function LogView({ entries, mode, source, scrollRequest = null }: LogView
   });
 
   useEffect(() => {
-    if (scrollRequest) virtualizer.scrollToIndex(scrollRequest.index, { align: 'start' });
+    if (!scrollRequest) return;
+    const index = entries.findIndex((entry) => entry.id === scrollRequest.id);
+    if (index !== -1) virtualizer.scrollToIndex(index, { align: 'start' });
+    // Only on a new request: filtering afterwards must not yank the list back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollRequest, virtualizer]);
 
   const toggle = useCallback((entry: LogEntry) => {
@@ -95,7 +99,7 @@ export function LogView({ entries, mode, source, scrollRequest = null }: LogView
               ref={virtualizer.measureElement}
               className={`absolute top-0 left-0 w-full ${
                 // Marks where "Next" landed, so the eye finds it after the jump.
-                item.index === scrollRequest?.index
+                entry.id === scrollRequest?.id
                   ? 'rounded-lg outline-2 -outline-offset-2 outline-amber-500'
                   : ''
               }`}

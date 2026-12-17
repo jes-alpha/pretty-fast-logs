@@ -6,8 +6,8 @@ interface IssueBarProps {
   fixed: number;
   onlyIssues: boolean;
   onToggleOnlyIssues: () => void;
-  /** "3 of 7" after a jump, or null before the first one. */
-  position: string | null;
+  /** Where "Next" landed, e.g. line 42, "3 of 7"; null before the first jump. */
+  position: { line: number; label: string } | null;
   onNext: () => void;
   onFixAll: () => void;
   onUndoAll: () => void;
@@ -46,16 +46,16 @@ export function IssueBar(props: IssueBarProps) {
         <button
           type="button"
           onClick={props.onNext}
-          aria-label={
-            position
-              ? `Next line that needs a look, now at ${position}`
-              : 'Next line that needs a look'
-          }
+          aria-label="Next line that needs a look"
           title="Next line that needs a look"
           className={button}
         >
-          Next ↓{position && <span className="ml-1 tabular-nums opacity-80">{position}</span>}
+          Next ↓{position && <span className="ml-1 tabular-nums opacity-80">{position.label}</span>}
         </button>
+        {/* Says where the jump landed, for screen readers (focus stays on the button). */}
+        <span role="status" className="sr-only">
+          {position ? `Line ${String(position.line)}, ${position.label}` : ''}
+        </span>
         {fixable > 0 && (
           <>
             <button
