@@ -117,6 +117,29 @@ by `npm run test:e2e` where it can be automated:
 
 Screenshots: `docs/screenshots/` (refresh with `npm run screenshots`).
 
+## Broken lines and fixes (branch `fix/json-repair`)
+
+Paste this JSON log (Jes's example is line 3):
+
+```
+{"time":"2026-03-01T10:15:03.120Z","level":"info","msg":"Server listening","port":8080}
+{"time":"2026-03-01T10:15:04.002Z","level":"info","msg":"GET /api/orders",status":200,"durationMs":18,"requestId":"req_7f3a"}
+{"time":"2026-03-01T10:15:05.310Z","level":"warn","msg":"Slow query","durationMs":812,}
+```
+
+- [ ] The toolbar says "2 lines need a look"; clicking it shows only those two lines.
+- [ ] Line 2 is shown exactly as pasted, with an amber "Broken JSON" note and the suggested
+      change "Added the missing opening quote of key "status"". Nothing is fixed yet.
+- [ ] **Fix this line** shows the parsed entry (INFO, `GET /api/orders`, status/durationMs/requestId)
+      with a blue "Fixed" note. **Compare with original** shows both texts; **Undo fix** reverts.
+- [ ] **Auto-fix** is off by default. Turning it on fixes both lines and each says "Auto-fixed".
+- [ ] Compact view shows "Issue" or "Fixed" in words on those rows.
+- [ ] Other formats: a logfmt line with an unclosed quote, an access log line with a cut-off user
+      agent, a line with terminal colour codes and a message with `{'id': 7,}` each get a fix; a
+      syslog line with `<999>` and a cut-off Spring Boot header get a reason and no fix.
+- [ ] Automated: `e2e/fixes.spec.ts`, `src/parsing/repairJson.test.ts`, `src/parsing/issues.test.ts`.
+- Screenshots: `docs/screenshots/json-fix-midnight.png`, `docs/screenshots/json-fix-light.png`.
+
 ## Privacy sweep
 
 Run before pushing anything:
