@@ -27,7 +27,7 @@ const CLOSE_QUOTE = 'Closed the quote left open at the end of the line';
  * to describe exactly. The fix is a suggestion; nothing here changes the entry.
  */
 export function findIssue(entry: LogEntry, detected: LogFormat): LineIssue | null {
-  const line = firstLine(entry.raw);
+  const line = recordText(entry);
   return (
     ansiIssue(entry, line, detected) ??
     formatIssue(entry, line, detected) ??
@@ -189,12 +189,12 @@ function embeddedJsonIssue(entry: LogEntry): LineIssue | null {
 
   fixed += message.slice(copiedUpTo);
   // The whole line with the same replacements, so "Compare with original" lines up.
-  let fixedLine = firstLine(entry.raw);
+  let fixedLine = recordText(entry);
   for (const [original, repaired] of replacements) {
     fixedLine = fixedLine.replace(original, () => repaired);
   }
   // In a JSON line the message is escaped inside the raw text; fall back to the message itself.
-  if (fixedLine === firstLine(entry.raw)) fixedLine = fixed;
+  if (fixedLine === recordText(entry)) fixedLine = fixed;
   const parsed: ParsedLine = {
     timestamp: entry.timestamp,
     level: entry.level,
@@ -268,7 +268,9 @@ function hasUnclosedQuote(line: string): boolean {
   return count % 2 === 1;
 }
 
-function firstLine(raw: string): string {
-  const end = raw.indexOf('\n');
-  return end === -1 ? raw : raw.slice(0, end);
+/** The entry's own text, without continuation lines (it can span lines for multi-line JSON). */
+function recordText(entry: LogEntry): string {
+  if (entry.continuation.length === 0) return entry.raw;
+  const tail = entry.continuation.join('\n').length + 1;
+  return entry.raw.slice(0, entry.raw.length - tail);
 }

@@ -1,6 +1,7 @@
 import { STRUCTURED_PARSERS, detectFormat } from './detect.ts';
 import { findIssue } from './issues.ts';
 import { isContinuationLine, parsePlainLine } from './plain.ts';
+import { groupRecords } from './records.ts';
 import type { LogEntry, LogFormat, ParsedLine, ParseResult } from './types.ts';
 
 export interface ParseOptions {
@@ -13,11 +14,12 @@ export function parseLog(text: string, options: ParseOptions = {}): ParseResult 
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
 
-  const format = options.format ?? detectFormat(lines);
+  const records = groupRecords(lines);
+  const format = options.format ?? detectFormat(records.map((record) => record.text));
   const parseStructured = format === 'plain' ? null : STRUCTURED_PARSERS[format];
   const entries: LogEntry[] = [];
 
-  lines.forEach((line, index) => {
+  records.forEach(({ text: line, index }) => {
     if (line.trim() === '') return;
 
     const structured = parseStructured?.(line);

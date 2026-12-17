@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 test('a broken JSON line is flagged, not fixed, until asked', async ({ page }) => {
   await pasteLog(page, jsonLog);
   const parsed = parsedEntries(page);
-  await expect(parsed.getByRole('button', { name: '2 lines need a look' })).toBeVisible();
+  await expect(parsed.getByText('2 lines need a look, 2 fixable')).toBeVisible();
   await expect(parsed.getByRole('switch', { name: 'Auto-fix' })).toHaveAttribute(
     'aria-checked',
     'false',
@@ -77,11 +77,75 @@ test('auto-fix applies every safe fix and keeps the lines marked', async ({ page
   await expect(page.getByRole('note', { name: /Problem on line/ })).toHaveCount(0);
 });
 
-test('the issue button filters to the lines that need a look', async ({ page }) => {
+test('the issue bar filters, jumps, and fixes or undoes everything', async ({ page }) => {
   await pasteLog(page, jsonLog);
   const parsed = parsedEntries(page);
-  await parsed.getByRole('button', { name: '2 lines need a look' }).click();
+  const bar = parsed.getByRole('group', { name: 'Lines that need a look' });
+
+  await bar.getByRole('button', { name: 'Only these' }).click();
   await expect(parsed.getByText('2 of 5 entries')).toBeVisible();
+  await bar.getByRole('button', { name: 'Only these' }).click();
+
+  await bar.getByRole('button', { name: /Next line that needs a look/ }).click();
+  await expect(bar.getByText('1 of 2')).toBeVisible();
+  await bar.getByRole('button', { name: /Next line that needs a look/ }).click();
+  await expect(bar.getByText('2 of 2')).toBeVisible();
+
+  await bar.getByRole('button', { name: 'Fix all' }).click();
+  await expect(bar.getByText('(2 fixed)')).toBeVisible();
+  await expect(page.getByRole('note', { name: /Problem on line/ })).toHaveCount(0);
+  await expect(bar.getByRole('button', { name: 'Fix all' })).toBeDisabled();
+
+  await bar.getByRole('button', { name: 'Undo all' }).click();
+  await expect(page.getByRole('note', { name: /Problem on line/ })).toHaveCount(2);
+});
+
+test('compare highlights the added quote, and the fixed line can be copied', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await pasteLog(page, jsonLog);
+  const card = page.getByRole('article', { name: 'Line 3' });
+  await card.getByRole('button', { name: 'Fix this line' }).click();
+  await card.getByRole('button', { name: 'Compare with original' }).click();
+  await expect(card.locator('ins')).toHaveText(['"']);
+  await expect(card.locator('del')).toHaveCount(0);
+
+  await card.getByRole('button', { name: 'Copy fixed line' }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(',"status":200');
+});
+
+test('auto-fix is remembered after a reload', async ({ page }) => {
+  await pasteLog(page, jsonLog);
+  await parsedEntries(page).getByRole('switch', { name: 'Auto-fix' }).click();
+  await page.reload();
+  await pasteLog(page, jsonLog);
+  await expect(parsedEntries(page).getByRole('switch', { name: 'Auto-fix' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(page.getByRole('note', { name: 'Fixed line 3' })).toBeVisible();
+});
+
+test('a pretty-printed JSON log reads as one entry per object', async ({ page }) => {
+  await pasteLog(
+    page,
+    [
+      '{',
+      '  "level": "info",',
+      '  "msg": "Server listening"',
+      '}',
+      '{',
+      '  "level": "warn",',
+      '  "msg": "Slow query"',
+      '}',
+    ].join('\n'),
+  );
+  const parsed = parsedEntries(page);
+  await expect(parsed.getByText('2 entries')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Line 5' }).getByText('Slow query')).toBeVisible();
 });
 
 test('compact rows say Issue or Fixed in words', async ({ page }) => {

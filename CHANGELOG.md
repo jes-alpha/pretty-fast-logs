@@ -21,6 +21,12 @@ All notable changes to this project are documented here. The format follows
   log lines and user agents, invalid syslog priorities, terminal colour codes, cut-off Spring
   Boot headers and stack traces with no log line above them.
 - JSON export lists the changes made to fixed lines.
+- An issue bar with the counts ("7 lines need a look, 5 fixable"), **Only these**, **Next**
+  (jumps to the next flagged line and outlines it), **Fix all** and **Undo all**.
+- Compare highlights exactly which characters a fix removed and added.
+- **Copy fixed line** on every fixed entry.
+- The Auto-fix setting is remembered on this device (settings only, never log data).
+- JSON objects written over several lines (pretty-printed logs) are read as one entry.
 - A fixed line's note can be dismissed, keeping only the Fixed pill in the card header,
   which brings the note back when clicked.
 

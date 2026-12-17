@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { diffChars, type DiffSegment } from '../lib/charDiff.ts';
 import type { LineFix, LineIssue, LogEntry } from '../parsing/index.ts';
+import { CopyButton } from './CopyButton.tsx';
 import { useEntryDisplay } from './entryDisplay.ts';
 import { WarningIcon, WrenchIcon } from './icons.tsx';
 
@@ -115,6 +117,7 @@ function FixedNotice({
           >
             Undo fix
           </button>
+          <CopyButton text={fix.text} label="Copy fixed line" />
           {dismissible && (
             <button
               type="button"
@@ -133,12 +136,7 @@ function FixedNotice({
       <div className="pl-5">
         <ChangeList label="Changes" changes={fix.changes} />
       </div>
-      {showOriginal && (
-        <div className="grid gap-1.5 pl-5 font-mono text-[12px]">
-          <Snippet label="Original" text={entry.raw} />
-          <Snippet label="Fixed" text={fix.text} />
-        </div>
-      )}
+      {showOriginal && <Comparison original={entry.raw} fixed={fix.text} />}
     </div>
   );
 }
@@ -156,12 +154,52 @@ function ChangeList({ label, changes }: { label: string; changes: readonly strin
   );
 }
 
-function Snippet({ label, text }: { label: string; text: string }) {
+/** Original and fixed text, with the exact characters removed and added highlighted. */
+function Comparison({ original, fixed }: { original: string; fixed: string }) {
+  const diff = useMemo(() => diffChars(original, fixed), [original, fixed]);
+  return (
+    <div className="grid gap-1.5 pl-5">
+      <Snippet label="Original" note="removed characters struck through" segments={diff.original} />
+      <Snippet label="Fixed" note="added characters underlined" segments={diff.fixed} />
+    </div>
+  );
+}
+
+function Snippet({
+  label,
+  note,
+  segments,
+}: {
+  label: string;
+  note: string;
+  segments: readonly DiffSegment[];
+}) {
   return (
     <div>
-      <div className="font-sans text-[11px] font-medium">{label}</div>
-      <pre className="overflow-x-auto rounded bg-white p-1.5 whitespace-pre-wrap text-slate-800 dark:bg-slate-950 dark:text-slate-300">
-        {text}
+      <div className="mb-0.5 flex items-center gap-2 text-[11px]">
+        <span className="font-medium">{label}</span>
+        <span className="opacity-80">({note})</span>
+      </div>
+      <pre className="overflow-x-auto rounded bg-white p-1.5 font-mono text-[12px] whitespace-pre-wrap text-slate-800 dark:bg-slate-950 dark:text-slate-300">
+        {segments.map((segment, index) =>
+          !segment.changed ? (
+            segment.text
+          ) : label === 'Original' ? (
+            <del
+              key={index}
+              className="rounded-sm bg-red-200 text-red-950 decoration-2 dark:bg-red-900/70 dark:text-red-50"
+            >
+              {segment.text}
+            </del>
+          ) : (
+            <ins
+              key={index}
+              className="rounded-sm bg-green-200 text-green-950 decoration-2 underline-offset-2 dark:bg-green-900/70 dark:text-green-50"
+            >
+              {segment.text}
+            </ins>
+          ),
+        )}
       </pre>
     </div>
   );

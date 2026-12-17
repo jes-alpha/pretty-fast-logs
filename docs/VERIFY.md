@@ -139,6 +139,12 @@ Paste this JSON log (Jes's example is line 3):
 - [ ] Other formats: a logfmt line with an unclosed quote, an access log line with a cut-off user
       agent, a line with terminal colour codes and a message with `{"id": 7,}` each get a fix; a
       syslog line with `<999>` and a cut-off Spring Boot header get a reason and no fix.
+- [ ] The issue bar reads "2 lines need a look, 2 fixable". **Next** jumps to each flagged line in
+      turn ("1 of 2", "2 of 2") and outlines it. **Fix all** fixes both; **Undo all** undoes both.
+- [ ] **Compare with original** highlights the added quote before `status`. **Copy fixed line**
+      copies the repaired text.
+- [ ] Turn Auto-fix on, reload, paste again: it is still on.
+- [ ] Paste a pretty-printed JSON log (one object over several lines): one entry per object.
 - [ ] Automated: `e2e/fixes.spec.ts`, `src/parsing/repairJson.test.ts`, `src/parsing/issues.test.ts`.
 - Screenshots: `docs/screenshots/json-fix-midnight.png`, `docs/screenshots/json-fix-light.png`.
 

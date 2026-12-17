@@ -9,13 +9,14 @@ import {
 } from '../lib/filter.ts';
 import { countIssues, resolveFixes } from '../lib/fixes.ts';
 import { issueUrl } from '../lib/issueLinks.ts';
+import { readAutoFix, storeAutoFix } from '../lib/settings.ts';
 import type { ParseResult } from '../parsing/index.ts';
 import { EntryDisplayContext, type EntryDisplay } from './entryDisplay.ts';
 import { ExportMenu } from './ExportMenu.tsx';
 import { formatLabel } from './formatLabels.ts';
-import { WarningIcon } from './icons.tsx';
+import { IssueBar } from './IssueBar.tsx';
 import { LevelFilter } from './LevelFilter.tsx';
-import { LogView, type ViewMode } from './LogView.tsx';
+import { LogView, type ScrollRequest, type ViewMode } from './LogView.tsx';
 import { SearchBox } from './SearchBox.tsx';
 
 const EMPTY_SEARCH: SearchOptions = { query: '', regex: false, caseSensitive: false };
@@ -39,8 +40,10 @@ export function LogExplorer({ result }: { result: ParseResult }) {
   }
   const [prettyJson, setPrettyJson] = useState(true);
 
-  // Fixes are opt-in: per line, or for every line with auto-fix. Choices are per parse.
-  const [autoFix, setAutoFix] = useState(false);
+  // Fixes are opt-in: per line, all at once, or for every log with auto-fix (remembered).
+  // Per-line choices belong to one parse.
+  const [autoFix, setAutoFix] = useState(readAutoFix);
+  const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
   const [onlyIssues, setOnlyIssues] = useState(false);
   const [fixChoices, setFixChoices] = useState<ReadonlyMap<number, boolean>>(() => new Map());
   const [hiddenNotes, setHiddenNotes] = useState<ReadonlySet<number>>(() => new Set());
@@ -49,6 +52,7 @@ export function LogExplorer({ result }: { result: ParseResult }) {
     setChoicesFor(result);
     setFixChoices(new Map());
     setHiddenNotes(new Set());
+    setScrollRequest(null);
   }
   const setFixed = useCallback((id: number, fixed: boolean) => {
     setFixChoices((current) => new Map(current).set(id, fixed));
@@ -60,8 +64,15 @@ export function LogExplorer({ result }: { result: ParseResult }) {
   }, []);
   const toggleAutoFix = () => {
     // Switching auto-fix is a fresh decision for every line, so earlier per-line choices go.
-    setAutoFix((value) => !value);
+    storeAutoFix(!autoFix);
+    setAutoFix(!autoFix);
     setFixChoices(new Map());
+  };
+  const setAllFixed = (fixed: boolean) => {
+    const choices = new Map<number, boolean>();
+    for (const entry of result.entries) if (entry.issue?.fix) choices.set(entry.id, fixed);
+    setFixChoices(choices);
+    setHiddenNotes(new Set());
   };
 
   const entries = useMemo(
@@ -81,6 +92,20 @@ export function LogExplorer({ result }: { result: ParseResult }) {
     const matching = filterEntries(entries, levels, pattern);
     return showOnlyIssues ? matching.filter((entry) => entry.issue) : matching;
   }, [entries, levels, pattern, showOnlyIssues]);
+  const fixedCount = useMemo(() => entries.filter((entry) => entry.fixed).length, [entries]);
+
+  // "Next" walks the flagged lines in the current view, wrapping at the end.
+  const flaggedIndexes = useMemo(
+    () => visible.flatMap((entry, index) => (entry.issue ? [index] : [])),
+    [visible],
+  );
+  const current = scrollRequest ? flaggedIndexes.indexOf(scrollRequest.index) : -1;
+  const goToNextIssue = () => {
+    const after = scrollRequest?.index ?? -1;
+    const next = flaggedIndexes.find((index) => index > after) ?? flaggedIndexes[0];
+    if (next !== undefined) setScrollRequest({ index: next, seq: (scrollRequest?.seq ?? 0) + 1 });
+  };
+
   const display = useMemo<EntryDisplay>(
     () => ({ highlight: pattern, prettyJson, autoFix, setFixed, hiddenNotes, toggleNote }),
     [pattern, prettyJson, autoFix, setFixed, hiddenNotes, toggleNote],
@@ -116,26 +141,6 @@ export function LogExplorer({ result }: { result: ParseResult }) {
           >
             Not parsed right?
           </a>
-          {issueCounts.flagged > 0 && (
-            <button
-              type="button"
-              aria-pressed={showOnlyIssues}
-              onClick={() => {
-                setOnlyIssues((value) => !value);
-              }}
-              title={showOnlyIssues ? 'Show all entries' : 'Show only the lines with a problem'}
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs ${
-                showOnlyIssues
-                  ? 'border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
-                  : 'border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40'
-              }`}
-            >
-              <WarningIcon className="size-3" />
-              {issueCounts.flagged === 1
-                ? '1 line needs a look'
-                : `${issueCounts.flagged.toLocaleString()} lines need a look`}
-            </button>
-          )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Segmented
               label="View"
@@ -161,23 +166,6 @@ export function LogExplorer({ result }: { result: ParseResult }) {
             >
               {'{ }'} Pretty JSON
             </button>
-            {issueCounts.fixable > 0 && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={autoFix}
-                aria-label="Auto-fix"
-                onClick={toggleAutoFix}
-                title="Apply the safe fixes to every flagged line. Fixed lines stay marked, and each can be undone."
-                className={`rounded border px-2 py-0.5 text-xs ${
-                  autoFix
-                    ? 'border-sky-500 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'
-                    : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400'
-                }`}
-              >
-                Auto-fix {autoFix ? 'on' : 'off'}
-              </button>
-            )}
             <ExportMenu entries={visible} />
           </div>
         </div>
@@ -189,9 +177,33 @@ export function LogExplorer({ result }: { result: ParseResult }) {
           />
           <LevelFilter counts={counts} enabled={levels} onToggle={toggleLevel} />
         </div>
+        {issueCounts.flagged > 0 && (
+          <IssueBar
+            flagged={issueCounts.flagged}
+            fixable={issueCounts.fixable}
+            fixed={fixedCount}
+            onlyIssues={showOnlyIssues}
+            onToggleOnlyIssues={() => {
+              setOnlyIssues((value) => !value);
+              setScrollRequest(null);
+            }}
+            position={
+              current === -1 ? null : `${String(current + 1)} of ${String(flaggedIndexes.length)}`
+            }
+            onNext={goToNextIssue}
+            onFixAll={() => {
+              setAllFixed(true);
+            }}
+            onUndoAll={() => {
+              setAllFixed(false);
+            }}
+            autoFix={autoFix}
+            onToggleAutoFix={toggleAutoFix}
+          />
+        )}
       </div>
       <EntryDisplayContext value={display}>
-        <LogView entries={visible} mode={mode} source={result} />
+        <LogView entries={visible} mode={mode} source={result} scrollRequest={scrollRequest} />
       </EntryDisplayContext>
     </section>
   );
