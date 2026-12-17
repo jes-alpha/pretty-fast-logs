@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-theme="midnight">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -10,10 +10,13 @@
     />
     <title>Pretty Fast Logs</title>
     <script>
-      // Apply a saved light theme before first paint to avoid a dark flash. See src/lib/theme.ts.
+      // Apply the saved theme before first paint to avoid a flash. See src/lib/theme.ts.
       try {
-        if (localStorage.getItem('pretty-fast-logs:theme') === 'light') {
-          document.documentElement.classList.remove('dark');
+        var theme = localStorage.getItem('pretty-fast-logs:theme');
+        if (theme === 'dark') theme = 'midnight';
+        if (/^(midnight|zinc|dracula|nord|monokai|light)$/.test(theme)) {
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle('dark', theme !== 'light');
         }
       } catch {}
     </script>

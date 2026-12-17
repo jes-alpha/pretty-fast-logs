@@ -1,20 +1,24 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { LogEntry } from '../parsing/index.ts';
+import { LogCard } from './LogCard.tsx';
 import { LogRow } from './LogRow.tsx';
 
-const ESTIMATED_ROW_HEIGHT = 25;
+export type ViewMode = 'cards' | 'compact';
+
+const ESTIMATED_HEIGHT: Readonly<Record<ViewMode, number>> = { cards: 96, compact: 25 };
 const MAX_TIMESTAMP_WIDTH = 32;
 
 interface LogViewProps {
   entries: readonly LogEntry[];
-  /** Search matches to highlight in messages. */
-  highlight: RegExp | null;
+  mode: ViewMode;
 }
 
-export function LogView({ entries, highlight }: LogViewProps) {
+/** A virtualized list, so 100k entries scroll as smoothly as 10. */
+export function LogView({ entries, mode }: LogViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  // Keyed by entry object, not id: ids restart at 0 on every parse, objects don't survive one.
+  const [expanded, setExpanded] = useState<ReadonlySet<LogEntry>>(() => new Set());
 
   const timestampWidth = useMemo(() => {
     let widest = 0;
@@ -30,17 +34,17 @@ export function LogView({ entries, highlight }: LogViewProps) {
   const virtualizer = useVirtualizer({
     count: entries.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ESTIMATED_ROW_HEIGHT,
-    getItemKey: (index) => entries[index]?.id ?? index,
-    overscan: 20,
-    // Lets the first rows render before the container has been measured (and in tests).
+    estimateSize: () => ESTIMATED_HEIGHT[mode],
+    getItemKey: (index) => `${mode}-${String(entries[index]?.id ?? index)}`,
+    overscan: mode === 'cards' ? 6 : 20,
+    // Lets the first rows render before the container has been measured.
     initialRect: { width: 1024, height: 800 },
   });
 
-  const toggle = useCallback((id: number) => {
+  const toggle = useCallback((entry: LogEntry) => {
     setExpanded((current) => {
       const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
+      if (!next.delete(entry)) next.add(entry);
       return next;
     });
   }, []);
@@ -73,14 +77,17 @@ export function LogView({ entries, highlight }: LogViewProps) {
               className="absolute top-0 left-0 w-full"
               style={{ transform: `translateY(${item.start}px)` }}
             >
-              <LogRow
-                entry={entry}
-                expanded={expanded.has(entry.id)}
-                onToggle={toggle}
-                timestampWidth={timestampWidth}
-                lineNumberWidth={lineNumberWidth}
-                highlight={highlight}
-              />
+              {mode === 'cards' ? (
+                <LogCard entry={entry} />
+              ) : (
+                <LogRow
+                  entry={entry}
+                  expanded={expanded.has(entry)}
+                  onToggle={toggle}
+                  timestampWidth={timestampWidth}
+                  lineNumberWidth={lineNumberWidth}
+                />
+              )}
             </div>
           );
         })}

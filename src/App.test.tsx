@@ -1,65 +1,93 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import springBootLog from './test/fixtures/spring-boot.log?raw';
 import { App } from './App.tsx';
 
-async function pasteAndFormat(text: string) {
+async function pasteLog(text: string) {
   const user = userEvent.setup();
   render(<App />);
   // paste() rather than type(): type() treats { and [ as special keys.
   await user.click(screen.getByLabelText('Log text'));
   await user.paste(text);
-  await user.click(screen.getByRole('button', { name: 'Format' }));
-  return user;
+  const list = await screen.findByRole('list', { name: 'Log entries' });
+  return { user, list };
 }
 
+const searchBox = () => screen.getByRole('searchbox', { name: 'Search logs' });
+
 describe('App', () => {
-  it('renders the app title and the privacy note', () => {
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Pretty Fast Logs' })).toBeInTheDocument();
-    expect(screen.getByText(/never leave your browser/)).toBeInTheDocument();
+  afterEach(() => {
+    localStorage.clear();
   });
 
-  it('formats pasted JSON lines', async () => {
-    await pasteAndFormat(
+  it('starts with the input on the left and an introduction on the right', () => {
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Pretty Fast Logs' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Log text')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Make your logs readable' })).toBeInTheDocument();
+    expect(screen.getAllByText(/never (leave your browser|uploaded)/).length).toBeGreaterThan(0);
+  });
+
+  it('parses as you paste, with no button to press', async () => {
+    const { list } = await pasteLog(
       '{"level":"error","msg":"payment failed","orderId":42}\n{"level":"info","msg":"retrying"}',
     );
 
-    expect(await screen.findByText('JSON lines')).toBeInTheDocument();
-    const list = screen.getByRole('list', { name: 'Log entries' });
+    const parsed = screen.getByRole('region', { name: 'Parsed entries' });
+    expect(within(parsed).getByText('JSON lines')).toBeInTheDocument();
     expect(within(list).getByText('payment failed')).toBeInTheDocument();
-    expect(within(list).getByText('orderId=42')).toBeInTheDocument();
-    expect(within(list).getByText('error')).toBeInTheDocument();
+    expect(within(list).getByText('orderId')).toBeInTheDocument();
+    expect(screen.getByText(/^2 lines, \d+ chars$/)).toBeInTheDocument();
   });
 
-  it('expands an entry to show its fields and stack trace', async () => {
-    const user = await pasteAndFormat(
-      '2026-03-01 10:15:00 ERROR Boom\n    at handler (server.js:1:1)\n2026-03-01 10:15:01 INFO ok',
-    );
+  it('shows Spring Boot threads, loggers, JSON payloads and stack traces', async () => {
+    const { list } = await pasteLog(springBootLog);
 
-    const row = await screen.findByRole('button', { name: /Boom/ });
+    expect(screen.getByText('8 entries')).toBeInTheDocument();
+    expect(screen.getByText('Java / Spring')).toBeInTheDocument();
+    expect(within(list).getAllByText('nio-8080-exec-1').length).toBeGreaterThan(0);
+    expect(within(list).getByText('c.e.order.service.UserService')).toBeInTheDocument();
+    // The session user and the checkout payload.
+    expect(within(list).getAllByText('JSON object (4 keys)')).toHaveLength(2);
+    expect(within(list).getByText('Stack trace (12 lines)')).toBeInTheDocument();
+  });
+
+  it('can turn Pretty JSON off and switch to the compact view', async () => {
+    const { user, list } = await pasteLog(springBootLog);
+
+    await user.click(screen.getByRole('button', { name: /Pretty JSON/ }));
+    expect(within(list).queryByText(/^JSON object/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Compact' }));
+    const row = within(list).getByRole('button', { name: /Payment authorization failed/ });
     expect(row).toHaveAttribute('aria-expanded', 'false');
     await user.click(row);
-
     expect(row).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByText(/at handler/).length).toBeGreaterThan(0);
+    expect(within(list).getByText('Stack trace (12 lines)')).toBeInTheDocument();
   });
 
-  it('asks for input when nothing was pasted', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Format' }));
+  it('shows HTTP requests with a filterable header table', async () => {
+    const { user, list } = await pasteLog(
+      'INFO POST https://api.example.com/v1/users headers: [host:"api.example.com", accept:"*/*"]',
+    );
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Paste some log text');
+    expect(within(list).getByText('https://api.example.com/v1/users')).toBeInTheDocument();
+    expect(within(list).getByText('Headers (2)')).toBeInTheDocument();
+    await user.type(within(list).getByRole('searchbox', { name: 'Filter headers' }), 'acc');
+    expect(within(list).queryByText('host')).not.toBeInTheDocument();
+    expect(within(list).getByText('accept')).toBeInTheDocument();
   });
 
-  it('loads a sample log and can start over', async () => {
+  it('loads a sample from the introduction and clears it again', async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'logfmt' }));
 
     expect(await screen.findByText('worker started')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'New log' }));
-    expect(screen.getByLabelText('Log text')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Make your logs readable' }),
+    ).toBeInTheDocument();
   });
 
   it('opens a file', async () => {
@@ -71,68 +99,102 @@ describe('App', () => {
     expect(await screen.findByText('disk almost full')).toBeInTheDocument();
   });
 
+  it('clears old results when the input is too large', async () => {
+    const { user } = await pasteLog('INFO hello');
+    await user.paste('x'.repeat(10 * 1024 * 1024 + 1)); // added to the text already there
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The limit is 10.0 MB');
+    expect(screen.queryByRole('list', { name: 'Log entries' })).not.toBeInTheDocument();
+  });
+
   it('searches and filters by level', async () => {
-    const user = await pasteAndFormat(
+    const { user, list } = await pasteLog(
       [
         '2026-03-01 10:15:00 INFO Server started',
         '2026-03-01 10:15:01 WARN Disk almost full',
         '2026-03-01 10:15:02 ERROR Payment failed',
       ].join('\n'),
     );
-    const list = await screen.findByRole('list', { name: 'Log entries' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search logs' }), 'disk');
+    await user.type(searchBox(), 'disk');
     expect(await screen.findByText('1 of 3 entries')).toBeInTheDocument();
     expect(within(list).getByText('Disk').tagName).toBe('MARK');
 
-    await user.clear(screen.getByRole('searchbox', { name: 'Search logs' }));
+    await user.clear(searchBox());
     await user.click(screen.getByRole('button', { name: /^info/i }));
     expect(await screen.findByText('2 of 3 entries')).toBeInTheDocument();
     expect(within(list).queryByText('Server started')).not.toBeInTheDocument();
   });
 
   it('focuses search when "/" is pressed', async () => {
-    const user = await pasteAndFormat('INFO a');
-    await screen.findByRole('list', { name: 'Log entries' });
+    const { user } = await pasteLog('INFO a');
     (document.activeElement as HTMLElement | null)?.blur();
 
     await user.keyboard('/');
-    expect(screen.getByRole('searchbox', { name: 'Search logs' })).toHaveFocus();
+    expect(searchBox()).toHaveFocus();
   });
 
   it('flags an invalid regular expression instead of failing', async () => {
-    const user = await pasteAndFormat('INFO a\nINFO b');
-    await user.click(await screen.findByRole('button', { name: 'Use regular expression' }));
-    await user.type(screen.getByRole('searchbox', { name: 'Search logs' }), '(');
+    const { user } = await pasteLog('INFO a\nINFO b');
+    await user.click(screen.getByRole('button', { name: 'Use regular expression' }));
+    await user.type(searchBox(), '(');
 
-    expect(screen.getByRole('searchbox', { name: 'Search logs' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    expect(searchBox()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('2 entries')).toBeInTheDocument();
   });
 
-  it('switches between dark and light themes', async () => {
+  it('switches colour themes from the picker', async () => {
     const user = userEvent.setup();
     render(<App />);
     expect(document.documentElement).toHaveClass('dark');
 
-    await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
-    expect(document.documentElement).not.toHaveClass('dark');
-
-    await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+    await user.click(screen.getByRole('button', { name: /Colour theme/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: /Dracula/ }));
+    expect(document.documentElement.dataset.theme).toBe('dracula');
     expect(document.documentElement).toHaveClass('dark');
+
+    await user.click(screen.getByRole('button', { name: /Colour theme/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: /Light/ }));
+    expect(document.documentElement).not.toHaveClass('dark');
+  });
+
+  it('works the theme menu with the keyboard', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const trigger = screen.getByRole('button', { name: /Colour theme/ });
+
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menuitemradio', { name: /Midnight/ })).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('menuitemradio', { name: /Dracula/ })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('menuitemradio', { name: /Light/ })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('can hide and show the raw log', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Hide raw log' }));
+    expect(screen.queryByLabelText('Log text')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show raw log' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Show raw log' }));
+    expect(screen.getByLabelText('Log text')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide raw log' })).toHaveFocus();
   });
 
   it('links to GitHub issues for feedback without sending any log text', async () => {
-    await pasteAndFormat('{"msg":"secret-token-123"}');
+    await pasteLog('{"msg":"secret-token-123"}');
 
     const links = [
       screen.getByRole('link', { name: 'Report a bug' }),
       screen.getByRole('link', { name: 'Suggest a feature' }),
       screen.getByRole('link', { name: 'Request a log format' }),
-      await screen.findByRole('link', { name: 'Not parsed right?' }),
+      screen.getByRole('link', { name: 'Not parsed right?' }),
     ];
     for (const link of links) {
       expect(link.getAttribute('href')).toMatch(

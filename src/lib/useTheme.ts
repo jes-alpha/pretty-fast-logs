@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { applyTheme, readStoredTheme, type Theme } from './theme.ts';
+import { useEffect, useState } from 'react';
+import { applyTheme, readStoredTheme, type ThemeId } from './theme.ts';
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(readStoredTheme);
+  const [theme, setTheme] = useState<ThemeId>(readStoredTheme);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
-  }, []);
-
-  return { theme, toggleTheme };
+  return { theme, setTheme };
 }
