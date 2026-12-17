@@ -1,0 +1,22 @@
+2026-10-10T14:12:00.890+02:00  INFO 18420 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2026-10-10T14:12:01.120+02:00 DEBUG 18420 --- [nio-8080-exec-1] c.e.order.security.JwtAuthFilter        : Authenticated user: 'usr_8829' with roles [ROLE_USER]
+2026-10-10T14:12:01.200+02:00  INFO 18420 --- [nio-8080-exec-1] c.e.order.service.UserService           : Loaded session user: {"userId": 182, "username": "alice_dev", "role": "ADMIN", "preferences": {"theme": "dark", "notifications": true}}
+2026-10-10T14:12:01.340+02:00  INFO 18420 --- [nio-8080-exec-1] c.e.order.controller.OrderController    : Processing incoming checkout request [traceId=a81f3d82-e31b, reqId=req_9921] payload: {"userId": 182, "amount": 25.40, "currency": "EUR", "items": [{"id": "item_1", "qty": 2}]}
+2026-10-10T14:12:01.520+02:00  WARN 18420 --- [nio-8080-exec-1] c.e.order.service.InventoryClient       : Inventory latency threshold exceeded: 412ms > 300ms for warehouse-eu-west
+2026-10-10T14:12:02.015+02:00 ERROR 18420 --- [nio-8080-exec-1] c.e.order.service.PaymentService        : Payment authorization failed for customerId=182, orderId=ord_78119
+java.lang.IllegalStateException: Remote payment gateway returned HTTP 502 Bad Gateway
+	at com.example.order.service.PaymentService.authorize(PaymentService.java:142)
+	at com.example.order.service.PaymentService.processPayment(PaymentService.java:88)
+	at com.example.order.controller.OrderController.checkout(OrderController.java:54)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:255)
+Caused by: java.net.ConnectException: Connection refused: payment-gateway.example.internal:8443
+	at java.base/sun.nio.ch.Net.pollConnect(Native Method)
+	at java.base/sun.nio.ch.Net.pollConnectNow(Net.java:682)
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(NioSocketImpl.java:549)
+	... 38 common frames omitted
+2026-10-10T14:12:02.180+02:00 TRACE 18420 --- [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed 500 INTERNAL_SERVER_ERROR in 840ms
+2026-10-10T14:12:03.010+02:00  INFO 18420 --- [scheduling-1   ] c.e.order.cron.MetricsReportingJob      : Heartbeat metrics exported successfully to prometheus [buffer_size=1024]
+
+
