@@ -21,6 +21,8 @@ All notable changes to this project are documented here. The format follows
   log lines and user agents, invalid syslog priorities, terminal colour codes, cut-off Spring
   Boot headers and stack traces with no log line above them.
 - JSON export lists the changes made to fixed lines.
+- A fixed line's note can be dismissed, keeping only the Fixed pill in the card header,
+  which brings the note back when clicked.
 
 ### Changed
 

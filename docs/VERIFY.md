@@ -132,6 +132,8 @@ Paste this JSON log (Jes's example is line 3):
       change "Added the missing opening quote of key "status"". Nothing is fixed yet.
 - [ ] **Fix this line** shows the parsed entry (INFO, `GET /api/orders`, status/durationMs/requestId)
       with a blue "Fixed" note. **Compare with original** shows both texts; **Undo fix** reverts.
+- [ ] The × on a "Fixed" note dismisses it, leaving only the Fixed pill in the card header;
+      clicking the pill brings the note back.
 - [ ] **Auto-fix** is off by default. Turning it on fixes both lines and each says "Auto-fixed".
 - [ ] Compact view shows "Issue" or "Fixed" in words on those rows.
 - [ ] Other formats: a logfmt line with an unclosed quote, an access log line with a cut-off user

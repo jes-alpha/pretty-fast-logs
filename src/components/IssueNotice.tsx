@@ -10,14 +10,22 @@ const linkButton = 'underline underline-offset-2 hover:no-underline';
  * Says what is wrong with a line and, when a safe fix exists, offers it. Once fixed, it says
  * so and lists every change, with the original one click away. Fixes are never silent.
  */
-export function IssueNotice({ entry }: { entry: LogEntry }) {
+export function IssueNotice({
+  entry,
+  dismissible = false,
+}: {
+  entry: LogEntry;
+  /** Cards can hide the "Fixed" note behind the header pill. */
+  dismissible?: boolean;
+}) {
+  const { hiddenNotes } = useEntryDisplay();
   const issue = entry.issue;
   if (!issue) return null;
-  return entry.fixed && issue.fix ? (
-    <FixedNotice entry={entry} issue={issue} fix={issue.fix} />
-  ) : (
-    <OpenNotice entry={entry} issue={issue} />
-  );
+  if (entry.fixed && issue.fix) {
+    if (dismissible && hiddenNotes.has(entry.id)) return null;
+    return <FixedNotice entry={entry} issue={issue} fix={issue.fix} dismissible={dismissible} />;
+  }
+  return <OpenNotice entry={entry} issue={issue} />;
 }
 
 function OpenNotice({ entry, issue }: { entry: LogEntry; issue: LineIssue }) {
@@ -59,8 +67,18 @@ function OpenNotice({ entry, issue }: { entry: LogEntry; issue: LineIssue }) {
   );
 }
 
-function FixedNotice({ entry, issue, fix }: { entry: LogEntry; issue: LineIssue; fix: LineFix }) {
-  const { setFixed, autoFix } = useEntryDisplay();
+function FixedNotice({
+  entry,
+  issue,
+  fix,
+  dismissible,
+}: {
+  entry: LogEntry;
+  issue: LineIssue;
+  fix: LineFix;
+  dismissible: boolean;
+}) {
+  const { setFixed, autoFix, toggleNote } = useEntryDisplay();
   const [showOriginal, setShowOriginal] = useState(false);
 
   return (
@@ -97,6 +115,19 @@ function FixedNotice({ entry, issue, fix }: { entry: LogEntry; issue: LineIssue;
           >
             Undo fix
           </button>
+          {dismissible && (
+            <button
+              type="button"
+              aria-label="Dismiss this note"
+              title="Dismiss. The Fixed pill in the header brings it back."
+              onClick={() => {
+                toggleNote(entry.id);
+              }}
+              className="-my-0.5 rounded px-1 leading-none hover:bg-sky-100 dark:hover:bg-sky-900/60"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
         </span>
       </div>
       <div className="pl-5">
@@ -139,7 +170,7 @@ function Snippet({ label, text }: { label: string; text: string }) {
 /** Marks rows with a problem or a fix, in words as well as colour. */
 export function IssueChip({ fixed }: { fixed: boolean }) {
   return fixed ? (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-300 px-1 font-sans text-[11px] leading-5 text-sky-800 dark:border-sky-800 dark:text-sky-300">
+    <span className={`${FIXED_CHIP} shrink-0`}>
       <WrenchIcon className="size-3" />
       Fixed
     </span>
@@ -148,5 +179,31 @@ export function IssueChip({ fixed }: { fixed: boolean }) {
       <WarningIcon className="size-3" />
       Issue
     </span>
+  );
+}
+
+const FIXED_CHIP =
+  'inline-flex items-center gap-1 rounded border border-sky-300 px-1 font-sans text-[11px] leading-5 text-sky-800 dark:border-sky-800 dark:text-sky-300';
+
+/** The card header's pill: for a fixed line it shows or hides the "Fixed" note. */
+export function CardIssueChip({ entry }: { entry: LogEntry }) {
+  const { hiddenNotes, toggleNote } = useEntryDisplay();
+  if (!entry.issue) return null;
+  if (!entry.fixed) return <IssueChip fixed={false} />;
+
+  const hidden = hiddenNotes.has(entry.id);
+  return (
+    <button
+      type="button"
+      aria-expanded={!hidden}
+      title={hidden ? 'Show what was fixed' : 'Hide the note about the fix'}
+      onClick={() => {
+        toggleNote(entry.id);
+      }}
+      className={`${FIXED_CHIP} hover:bg-sky-100 dark:hover:bg-sky-950`}
+    >
+      <WrenchIcon className="size-3" />
+      Fixed
+    </button>
   );
 }

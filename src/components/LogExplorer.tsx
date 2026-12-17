@@ -43,13 +43,20 @@ export function LogExplorer({ result }: { result: ParseResult }) {
   const [autoFix, setAutoFix] = useState(false);
   const [onlyIssues, setOnlyIssues] = useState(false);
   const [fixChoices, setFixChoices] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  const [hiddenNotes, setHiddenNotes] = useState<ReadonlySet<number>>(() => new Set());
   const [choicesFor, setChoicesFor] = useState(result);
   if (choicesFor !== result) {
     setChoicesFor(result);
     setFixChoices(new Map());
+    setHiddenNotes(new Set());
   }
   const setFixed = useCallback((id: number, fixed: boolean) => {
     setFixChoices((current) => new Map(current).set(id, fixed));
+    // A new fix decision brings its note back.
+    setHiddenNotes((current) => withToggled(current, id, false));
+  }, []);
+  const toggleNote = useCallback((id: number) => {
+    setHiddenNotes((current) => withToggled(current, id, !current.has(id)));
   }, []);
   const toggleAutoFix = () => {
     // Switching auto-fix is a fresh decision for every line, so earlier per-line choices go.
@@ -75,8 +82,8 @@ export function LogExplorer({ result }: { result: ParseResult }) {
     return showOnlyIssues ? matching.filter((entry) => entry.issue) : matching;
   }, [entries, levels, pattern, showOnlyIssues]);
   const display = useMemo<EntryDisplay>(
-    () => ({ highlight: pattern, prettyJson, autoFix, setFixed }),
-    [pattern, prettyJson, autoFix, setFixed],
+    () => ({ highlight: pattern, prettyJson, autoFix, setFixed, hiddenNotes, toggleNote }),
+    [pattern, prettyJson, autoFix, setFixed, hiddenNotes, toggleNote],
   );
 
   const toggleLevel = useCallback((level: LevelKey) => {
@@ -188,6 +195,14 @@ export function LogExplorer({ result }: { result: ParseResult }) {
       </EntryDisplayContext>
     </section>
   );
+}
+
+function withToggled(set: ReadonlySet<number>, id: number, present: boolean): ReadonlySet<number> {
+  if (set.has(id) === present) return set;
+  const next = new Set(set);
+  if (present) next.add(id);
+  else next.delete(id);
+  return next;
 }
 
 function defaultMode(result: ParseResult): ViewMode {

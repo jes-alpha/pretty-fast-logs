@@ -45,6 +45,23 @@ test('a broken JSON line is flagged, not fixed, until asked', async ({ page }) =
   await expect(card.getByRole('note', { name: 'Problem on line 3' })).toBeVisible();
 });
 
+test('the Fixed note can be dismissed, leaving the header pill to bring it back', async ({
+  page,
+}) => {
+  await pasteLog(page, jsonLog);
+  const card = page.getByRole('article', { name: 'Line 3' });
+  await card.getByRole('button', { name: 'Fix this line' }).click();
+
+  await card.getByRole('button', { name: 'Dismiss this note' }).click();
+  await expect(card.getByRole('note')).toHaveCount(0);
+  const pill = card.getByRole('button', { name: 'Fixed', exact: true });
+  await expect(pill).toHaveAttribute('aria-expanded', 'false');
+  await expect(card.getByText('GET /api/orders', { exact: true })).toBeVisible();
+
+  await pill.click();
+  await expect(card.getByRole('note', { name: 'Fixed line 3' })).toBeVisible();
+});
+
 test('auto-fix applies every safe fix and keeps the lines marked', async ({ page }) => {
   await pasteLog(page, jsonLog);
   await parsedEntries(page)
@@ -98,4 +115,13 @@ test.describe('screenshots', () => {
       await page.screenshot({ path: `docs/screenshots/json-fix-${theme}.png` });
     });
   }
+
+  test('fixed note dismissed', async ({ page }) => {
+    await page.goto('./');
+    await pasteLog(page, jsonLog);
+    const card = page.getByRole('article', { name: 'Line 3' });
+    await card.getByRole('button', { name: 'Fix this line' }).click();
+    await card.getByRole('button', { name: 'Dismiss this note' }).click();
+    await card.screenshot({ path: 'docs/screenshots/json-fix-dismissed.png' });
+  });
 });
